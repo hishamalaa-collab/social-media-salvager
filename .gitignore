@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+
+# a developer's own settings, captures and downloads
+config.toml
+state/
+scratch/
+*.mp4
+*.m4a
+*.part

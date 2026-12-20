@@ -1,0 +1,6 @@
+{
+  "name": "sms-page-reader",
+  "private": true,
+  "description": "The page reader Social Media Salvager installs: Defuddle, at an exact version.",
+  "dependencies": { "defuddle": "0.19.13", "linkedom": "^0.18.12", "temml": "^0.13.3", "turndown": "^7.2.0" }
+}

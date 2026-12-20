@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Social Media Salvager</title>
+<style>
+@font-face{font-family:Kufam;font-weight:700;src:url(/fonts/kufam-700.ttf)}
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(/fonts/plex-400.ttf)}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url(/fonts/plex-600.ttf)}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;src:url(/fonts/plex-arabic-400.ttf)}
+@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;src:url(/fonts/plex-arabic-600.ttf)}
+:root{
+  --oxblood:#661A22;--raised:#7A2931;--bone:#F1ECE4;--porcelain:#F4F3F0;--ink:#2A2324;--muted:#6C6260;
+  --dust:#CDBAB0;--rule:#857672;--hairline:#B9AEAA;--gold:#D9A842;--garnet:#9B2C33;--stone1:#EEE8E3;--stone3:#D8CDC4;
+  --caution:#9A4F0A;--negative:#B3261E;
+  --display:Kufam,"Arial Narrow",Arial,sans-serif;--text:"IBM Plex Sans","IBM Plex Sans Arabic",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--porcelain);color:var(--ink);font:400 16px/1.55 var(--text)}
+main,header,footer{max-width:960px;margin:0 auto;padding:0 24px}
+header{padding-top:32px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.15;margin:0;color:var(--oxblood)}
+h1{font-size:30px}
+h2{font-size:24px;margin:44px 0 14px}
+p{margin:0}
+a{color:var(--garnet)}
+.sub{color:var(--muted);margin-top:6px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid var(--rule);border-radius:0;padding:9px 11px}
+button{font:600 16px/1.2 var(--text);border:1px solid var(--oxblood);background:#fff;color:var(--oxblood);padding:10px 16px;border-radius:0;cursor:pointer}
+button.main{background:var(--oxblood);color:var(--bone)}
+button.link{border:0;background:none;color:var(--garnet);text-decoration:underline;padding:4px 0}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.add{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin-top:24px}
+.counts{display:flex;flex-wrap:wrap;gap:8px 28px;border-top:2px solid var(--oxblood);border-bottom:1px solid var(--hairline);padding:12px 0;margin-top:28px}
+.counts b{font-variant-numeric:tabular-nums lining-nums;font-size:20px;margin-right:6px}
+.counts span{color:var(--muted)}
+.add button{height:45px}
+.say{min-height:24px;margin-top:8px}
+.bad{color:var(--negative);font-weight:600}
+
+/* the decision: the one gold moment on the page */
+.decide{position:relative;background:var(--oxblood);color:var(--bone);padding:28px 30px 30px}
+.decide::after{content:"";position:absolute;top:0;right:0;width:34px;height:34px;border-top:5px solid var(--gold);border-right:5px solid var(--gold)}
+.decide .tag{color:var(--gold);font-weight:600;font-size:17px}
+.decide h3{color:var(--bone);font-size:26px;margin:8px 34px 8px 0;overflow-wrap:anywhere}
+.decide .meta,.decide .none{color:var(--dust)}
+.decide a,.decide button.link{color:var(--bone)}
+.decide .why{margin:14px 0 4px}
+.decide .chip{background:var(--stone3);color:var(--ink)}
+.decide :focus-visible{outline-color:var(--bone)}
+.choices{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.choices button{background:transparent;color:var(--bone);border-color:var(--dust)}
+.choices button[aria-pressed=true]{background:var(--bone);color:var(--oxblood);border-color:var(--bone)}
+.form{display:grid;gap:12px;margin-top:16px}
+.form button{justify-self:start;background:var(--bone);color:var(--oxblood);border-color:var(--bone)}
+.decide .bad{color:var(--bone);text-decoration:underline}
+.chip{display:inline-block;background:var(--stone1);border-radius:4px;padding:1px 8px;font-size:14px;font-weight:600;margin-left:8px;white-space:nowrap}
+
+ul{list-style:none;margin:0;padding:0}
+li{background:#fff;border-bottom:1px solid var(--hairline);padding:12px 14px;display:flex;gap:16px;justify-content:space-between;align-items:baseline}
+li .t{overflow-wrap:anywhere;min-width:0}
+li .d{color:var(--muted);font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+li small{display:block;color:var(--muted);font-size:15px}
+li .acts{white-space:nowrap}
+li .acts button+button{margin-left:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;color:var(--ink);border:1px solid var(--hairline);padding:16px;max-height:420px;overflow:auto;font:inherit;margin:14px 0 0;unicode-bidi:plaintext}
+details{margin-top:44px;border-top:1px solid var(--hairline);padding-top:14px}
+summary{cursor:pointer;font-weight:600;color:var(--oxblood)}
+details p{margin:10px 0;color:var(--muted)}
+details button{margin-top:10px}
+.empty{background:#fff;border:1px solid var(--hairline);padding:22px 24px;color:var(--muted)}
+footer{margin-top:56px;padding-bottom:40px;color:var(--muted);font-size:15px}
+[hidden]{display:none!important}
+@media(max-width:720px){.add{grid-template-columns:1fr}.decide{padding:24px 20px}li{flex-direction:column;gap:4px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Social Media Salvager</h1>
+  <p class="sub">Capture once, then decide what it is worth.</p>
+  <form class="add" id="add">
+    <div><label for="link">Link</label><input id="link" required autocomplete="off" placeholder="https://"></div>
+    <div><label for="note">Why are you saving it?</label><input id="note" autocomplete="off" dir="auto"></div>
+    <button class="main">Capture</button>
+  </form>
+  <p class="say" id="say" role="status"></p>
+  <div class="counts" id="counts" aria-label="Captures by state"></div>
+</header>
+<main>
+  <h2 id="qh">Waiting for your verdict</h2>
+  <section id="decision" aria-labelledby="qh"></section>
+  <ul id="queue"></ul>
+  <section id="activeBox" hidden><h2>In progress</h2><ul id="active"></ul></section>
+  <section id="failedBox" hidden><h2>Failed</h2><ul id="failed"></ul></section>
+  <section id="recentBox" hidden><h2>Recent captures</h2><ul id="recent"></ul></section>
+  <details>
+    <summary>Paste verdicts from a chat</summary>
+    <p>If your chat cannot open folders, it ends with a few lines such as: youtube:abc123 | drop | - | reason. Paste them here.</p>
+    <label for="lines">Verdict lines</label>
+    <textarea id="lines" rows="5"></textarea>
+    <button id="paste" type="button">Record them</button>
+    <p class="say" id="pasted" role="status"></p>
+  </details>
+</main>
+<footer>
+  <p>This page runs on your computer and only opens there. Your captures: <span id="folder"></span></p>
+  <p>Social Media Salvager <span id="version"></span>, by Hisham Alaaedin. Free, as is.</p>
+</footer>
+<script nonce="{{nonce}}">
+"use strict";
+const TOKEN="{{token}}", $=id=>document.getElementById(id);
+// Everything a capture holds came from the internet, so it only ever enters the page as text.
+function el(tag,props,...kids){const e=document.createElement(tag);
+  for(const[k,v]of Object.entries(props||{}))k in e?e[k]=v:e.setAttribute(k,v);
+  e.append(...kids.filter(k=>k!==null&&k!==""));return e}
+async function post(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-SMS-Token":TOKEN},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"That did not work");return d}
+const STATE={ready:"Ready",capturing:"Capturing",captured:"Captured",delivered:"Delivered",failed:"Failed"};
+const SOURCE={tiktok:"TikTok",youtube:"YouTube",instagram:"Instagram",facebook:"Facebook",x:"X",linkedin:"LinkedIn",web:"Web page",image:"Screenshot"};
+const VERDICT={adopt:"Adopted",park:"Parked",drop:"Dropped"};
+const title=j=>j.title||j.url, two=n=>String(n).padStart(2,"0");
+function when(j){const t=Object.values(j.times||{}).sort().pop();if(!t)return"";const d=new Date(t);
+  return isNaN(d)?"":`${two(d.getDate())}/${two(d.getMonth()+1)}/${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`}
+function source(j){const s=SOURCE[j.source]||j.source;
+  return /^https?:\/\//i.test(j.url)?el("a",{href:j.url,target:"_blank",rel:"noopener noreferrer"},s):s}
+const incomplete=j=>j.incomplete?el("span",{className:"chip",title:"Missing: "+(j.missing||[]).join(", ")},"Incomplete"):"";
+
+let chosen=null, shown="", data=null;
+function decision(j){
+  const open=el("pre",{hidden:true,tabIndex:0}), form=el("form",{className:"form",hidden:true}), err=el("p",{className:"bad",role:"alert"});
+  const read=el("button",{type:"button",className:"link",onclick:async()=>{
+    if(open.hidden&&!open.textContent)try{const r=await fetch("/api/packet/"+encodeURIComponent(j.key));const d=await r.json();open.textContent=d.text||d.error}catch{open.textContent="The service has stopped."}
+    open.hidden=!open.hidden;read.textContent=open.hidden?"Read the capture":"Close the capture"}},"Read the capture");
+  let verdict="";
+  const extra=el("input",{id:"extra",dir:"auto"}), extraLabel=el("label",{htmlFor:"extra"}), extraBox=el("div",{},extraLabel,extra);
+  const reason=el("input",{id:"reason",required:true,dir:"auto"}), reasonLabel=el("label",{htmlFor:"reason"},"Why?");
+  form.append(extraBox,el("div",{},reasonLabel,reason),el("button",{},"Record my verdict"),err);
+  const choice=(v,text)=>{const b=el("button",{type:"button",onclick:()=>{verdict=v;form.hidden=false;
+      for(const x of b.parentNode.children)x.setAttribute("aria-pressed",x===b);
+      extraBox.hidden=v==="drop";extra.required=v!=="drop";
+      extraLabel.textContent=v==="adopt"?"What does it become, and where does it go?":"What brings it back? A date, a project or an event";
+      (v==="drop"?reason:extra).focus()}},text);b.setAttribute("aria-pressed","false");return b};
+  form.onsubmit=async e=>{e.preventDefault();err.textContent="";
+    try{await post("/api/verdict",{key:j.key,verdict,reason:reason.value,to:extra.value,until:extra.value});chosen=null;shown="";await refresh()}
+    catch(x){err.textContent=x.message}};
+  return el("div",{className:"decide"},
+    el("p",{className:"tag"},j.due?"Back from parking: your verdict":"Your verdict"),
+    el("h3",{dir:"auto"},title(j)),
+    el("p",{className:"meta"},source(j),j.author?" · "+j.author:""," · "+when(j),incomplete(j)),
+    j.incomplete?el("p",{className:"meta"},"Missing: "+j.missing.join(", ")):"",
+    j.problem?el("p",{className:"meta"},"Note: "+j.problem):"",
+    el("p",{className:"why",dir:"auto"},j.note?"Why you saved it: "+j.note:el("span",{className:"none"},"You left no note when you saved it.")),
+    j.due?el("p",{className:"why",dir:"auto"},`You parked it until ${j.park_until}: ${j.verdict_reason}`):"",
+    read,open,
+    el("div",{className:"choices",role:"group","aria-label":"Verdict"},choice("adopt","Adopt: put it to use"),choice("park","Park: keep it for later"),choice("drop","Drop: let it go")),
+    form)}
+function row(j,right,small){return el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),incomplete(j),small?el("small",{dir:"auto"},small):""),right)}
+function outcome(j){
+  if(VERDICT[j.verdict])return`${VERDICT[j.verdict]}${j.adopted_to?": "+j.adopted_to:j.park_until?" until "+j.park_until:""}. ${j.verdict_reason}`;
+  return j.problem||(j.state==="captured"?"Waiting for your agent to pick it up":j.ack?`Your agent: ${j.ack}`:"Waiting for your verdict")}
+
+function draw(){
+  const d=data;
+  $("folder").textContent=d.folder;$("version").textContent=d.version;
+  $("counts").replaceChildren(...Object.entries(STATE).map(([k,t])=>el("div",{},el("b",{},String(d.counts[k])),el("span",{},t))));
+  const now=d.queue.find(j=>j.key===chosen)||d.queue[0];
+  const mark=now?now.key+now.state+now.problem+now.due:"none";
+  if(mark!==shown){shown=mark;                      // leave a half-filled form alone
+    $("decision").replaceChildren(now?decision(now):el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to your inbox."))}
+  $("queue").replaceChildren(...d.queue.filter(j=>j!==now).map(j=>row(j,
+    el("span",{className:"acts"},el("button",{className:"link",onclick:()=>{chosen=j.key;draw();$("qh").scrollIntoView()}},"Decide this one")),j.note)));
+  const fill=(id,list,f)=>{$(id+"Box").hidden=!list.length;$(id).replaceChildren(...list.map(f))};
+  fill("active",d.active,j=>row(j,el("span",{className:"d"},STATE[j.state]),j.note));
+  fill("failed",d.failed,j=>row(j,el("span",{className:"acts"},
+    el("button",{className:"link",onclick:()=>post("/api/retry",{key:j.key}).then(refresh)},"Try again"),
+    el("button",{className:"link",onclick:()=>post("/api/dismiss",{key:j.key}).then(refresh)},"Take off the list")),
+    j.reason+(j.next_try?". It will be tried again by itself":"")));
+  fill("recent",d.recent,j=>row(j,el("span",{className:"d"},`${SOURCE[j.source]||j.source} · ${STATE[j.state]} · ${when(j)}`),outcome(j)))}
+let last="";
+async function refresh(){
+  try{const t=await(await fetch("/api/status")).text();if($("say").dataset.off){$("say").textContent="";delete $("say").dataset.off}
+    if(t===last&&shown)return;last=t;data=JSON.parse(t);draw()}
+  catch{$("say").textContent="SMS has stopped. Start it again with: social-media-salvager";$("say").className="say bad";$("say").dataset.off=1}}
+$("add").onsubmit=async e=>{e.preventDefault();$("say").className="say";
+  try{const r=await post("/api/add",{link:$("link").value,note:$("note").value});
+    $("say").textContent=r.new?"In the queue.":"You already saved this one.";e.target.reset();refresh()}
+  catch(x){$("say").textContent=x.message;$("say").className="say bad"}};
+$("paste").onclick=async()=>{try{$("pasted").textContent=(await post("/api/paste",{text:$("lines").value})).lines.join(". ");$("lines").value="";shown="";refresh()}catch(x){$("pasted").textContent=x.message}};
+refresh();setInterval(refresh,2000);
+</script>
+</body>
+</html>

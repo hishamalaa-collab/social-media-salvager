@@ -1,0 +1,36 @@
+[project]
+name = "social-media-salvager"
+version = "1.0.0"
+description = "Capture a saved post into one clean packet, then decide what it is worth: adopt, park or drop."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Hisham Alaaedin" }]
+# Exact versions, with checksums, are in requirements.lock; the installer uses those.
+dependencies = [
+  "av",
+  "curl-cffi",
+  "faster-whisper",
+  "imageio-ffmpeg",
+  "numpy",
+  "yt-dlp",
+  "yt-dlp-ejs",
+  "msvc-runtime ; sys_platform == 'win32'",
+  "pyobjc-framework-quartz ; sys_platform == 'darwin'",
+  "pyobjc-framework-vision ; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+social-media-salvager = "salvager.cli:main"
+
+[project.urls]
+Source = "https://github.com/hishamalaa-collab/social-media-salvager"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "salvager"
+module-root = ""

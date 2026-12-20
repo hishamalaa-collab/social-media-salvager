@@ -148,7 +148,7 @@ def adopt_existing(cfg: Config):
 # ------------------------------------------------------------------ capturing
 
 PLAIN = [   # (what the tool said, what the person reads, worth trying again by itself)
-    (r"getaddrinfo|Name or service not known|nodename nor servname|timed out|Connection (?:reset|refused|aborted)|"
+    (r"WinError 100\d\d|WinError 110\d\d|Errno -?[238]\] (?:Temporary|Name|nodename)|getaddrinfo|Name or service not known|nodename nor servname|timed out|Connection (?:reset|refused|aborted)|"
      r"Temporary failure|Network is unreachable|Unable to connect|RemoteDisconnected|HTTP Error 5\d\d|"
      r"Too Many Requests|HTTP Error 429", "the site could not be reached just now", True),
     (r"IP address is blocked", "TikTok refused this post; it may be private, deleted or blocked where you are", False),
@@ -283,7 +283,8 @@ def capture(job: dict, work: Path, cfg: Config, check) -> Capture:
                 raise
             log(f"no video at {src} link, reading it as a page")
     was_media = kind == "video"
-    c = pages.capture_page(url, src, "post" if was_media or src == "linkedin" else "page", cfg)
+    c = pages.capture_page(url, src, "post" if was_media or src == "linkedin" else "page", cfg,
+                           least=8 if was_media else pages.MIN_WORDS)       # a short post is still a post
     c.id = sources.capture_id(url)
     check(c.id)
     if was_media:

@@ -104,7 +104,7 @@ $found.chrome = Find-File @((Find-Command "chrome.exe"), "C:\Program Files\Googl
     "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe"),
     "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "C:\Program Files\Microsoft\Edge\Application\msedge.exe")
 
-# ---------------------------------------------------------------- the parts, with measured sizes (MB)
+# ---------------------------------------------------------------- the parts, in MB. Downloads are measured; the space on disk is an estimate until the clean install is measured
 
 $UvUrl   = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
 $UvHash  = "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"

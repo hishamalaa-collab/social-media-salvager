@@ -190,6 +190,12 @@ class Engine(Base):
         _, again = engine.add("https://www.instagram.com/p/AAA/")
         self.assertTrue(again)
 
+    def test_network_trouble_is_tried_again(self):
+        for text in ("Unable to download JSON metadata: [WinError 10060] A connection attempt failed",
+                     "<urlopen error [Errno 8] nodename nor servname provided>", "HTTP Error 503: Service Unavailable"):
+            self.assertTrue(engine.plain_reason(RuntimeError(text))[2], text)
+        self.assertFalse(engine.plain_reason(RuntimeError("[WinError 112] There is not enough space on the disk"))[2])
+
     def test_cut_off_run_recovers(self):
         engine.add("https://youtu.be/abcdefghijk")
         store.set_state(self.jobs()[0]["key"], "capturing", attempts=1)

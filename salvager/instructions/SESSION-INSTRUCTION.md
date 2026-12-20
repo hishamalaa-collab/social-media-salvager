@@ -39,7 +39,7 @@ adopted_to: "what it becomes and where it goes"
 park_until: ""
 ```
 
-For park, fill in `park_until` (write dates as DD/MM/YYYY) and leave `adopted_to` empty. For drop, leave both empty.
+For park, fill in `park_until` with what I gave you and leave `adopted_to` empty. A project or an event in my own words is enough, so do not ask me to turn it into a date. If I do give a date, write it as DD/MM/YYYY. For drop, leave both empty.
 
 **If you cannot edit files,** finish with all the verdicts in one code block, one per line, exactly in this shape. I paste them into the SMS page.
 

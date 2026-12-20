@@ -62,7 +62,47 @@ Either way, the verdict is yours. Neither the script nor the assistant decides.
 
 ## An example, from save to verdict
 
-@@EXAMPLE@@
+You save an article about pulling numbers out of a screen recording:
+
+```
+social-media-salvager "https://simonwillison.net/2024/Oct/17/video-scraping/" "a way to pull numbers out of screen recordings"
+```
+
+SMS writes a packet, a plain text file you can open anywhere. Shortened, it looks like this:
+
+```markdown
+---
+schema: sms/1
+id: "web:1f92fa087c83"
+source: web
+url: "https://simonwillison.net/2024/Oct/17/video-scraping/"
+author: "Simon Willison"
+note: "a way to pull numbers out of screen recordings"
+state: delivered
+incomplete: false
+verdict: new
+verdict_reason: ""
+adopted_to: ""
+park_until: ""
+---
+
+**Why I saved this:** a way to pull numbers out of screen recordings
+
+## Page text
+> The other day I found myself needing to add up some numeric values
+> that were scattered across twelve different emails.
+> ...
+```
+
+Your assistant, or you on the page, weighs it against your note. You like the idea but want to try it on a recording of your own first, so you park it:
+
+```yaml
+verdict: park
+verdict_reason: "worth testing on a real recording"
+park_until: "15/01/2027"
+```
+
+It leaves the queue, and on 15/01/2027 it comes back.
 
 ## Privacy
 

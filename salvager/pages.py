@@ -61,8 +61,8 @@ def _words(d: dict) -> int:
     return len(re.findall(r"\w+", re.sub(r"\[[^\]]*\]\([^)]*\)|<[^>]+>", " ", d.get("content") or "")))
 
 
-def capture_page(url: str, source: str, kind: str, cfg: Config) -> Capture:
-    """url is already resolved. Raises CaptureError with a plain reason when there is nothing to read."""
+def capture_page(url: str, source: str, kind: str, cfg: Config, least: int = MIN_WORDS) -> Capture:
+    """least: fewer words than this means the page did not really open. url is already resolved. Raises CaptureError with a plain reason when there is nothing to read."""
     d, first_error, through = {}, None, ""
     try:
         d = defuddle(url, cfg)
@@ -71,7 +71,7 @@ def capture_page(url: str, source: str, kind: str, cfg: Config) -> Capture:
             raise
         first_error = e
     blocked = bool(LOGIN_RE.search(d.get("title") or ""))
-    if _words(d) < MIN_WORDS or blocked:
+    if _words(d) < least or blocked:
         if source == "linkedin":
             raise CaptureError("LinkedIn did not show this post without a login; save a screenshot of it in the drop folder")
         try:
@@ -80,7 +80,7 @@ def capture_page(url: str, source: str, kind: str, cfg: Config) -> Capture:
                 d, through = d2, ", opened in a browser"
         except CaptureError as e:
             first_error = first_error or e
-        if _words(d) < MIN_WORDS:
+        if _words(d) < least:
             if first_error and first_error.transient:
                 raise first_error
             raise CaptureError("the page shows no readable text without a login or a click",
@@ -89,6 +89,8 @@ def capture_page(url: str, source: str, kind: str, cfg: Config) -> Capture:
             raise CaptureError("the page asks for a login", one_line(d.get("title"), 100))
 
     text = LINKEDIN_CHROME_RE.sub(r"\1", (d.get("content") or "").strip())
+    if source == "linkedin":                    # below the post come other people's posts
+        text = re.split(r"^#+ (?:More Relevant Posts|Explore content categories)\s*$", text, maxsplit=1, flags=re.M | re.I)[0].rstrip()
     host = host_of(url)
     pub = str(d.get("published") or "")[:10]
     c = Capture(url=url, source=source, kind=kind,

@@ -44,4 +44,4 @@ Never decide for me. Once I have answered, fill in these lines in the same packe
 | Park: keep it, with something that brings it back | `verdict: park`, `park_until: "a date as DD/MM/YYYY, a project or an event"`, `verdict_reason: "why"` |
 | Drop: let it go | `verdict: drop`, `verdict_reason: "why, in one line"` |
 
-If I have not given you what a line needs, ask me. Change nothing else above the second `---`. Do not delete, move or rename packets: SMS files each one as soon as its verdict is complete.
+A project or an event in my own words is enough for `park_until`; do not ask me to turn it into a date. If I have not given you what a line needs, ask me. Change nothing else above the second `---`. Do not delete, move or rename packets: SMS files each one as soon as its verdict is complete.

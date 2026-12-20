@@ -340,6 +340,12 @@ class Page(Base):
                                   {"key": j["key"], "verdict": "adopt", "reason": "x", "to": "a list"}, **t)[0], 200)
         self.assertEqual(packet.read_fields(p)["adopted_to"], "a list")
 
+    def test_mark_is_served(self):
+        code, svg = self.ask("GET", "/ha-mark.svg")
+        self.assertEqual(code, 200)
+        self.assertTrue(svg.startswith(b"<svg"))
+        self.assertIn(b'src="/ha-mark.svg"', self.ask("GET", "/")[1])
+
 
 class CommandLine(Base):
     def call(self, *args):

@@ -22,6 +22,9 @@ main,header,footer{max-width:960px;margin:0 auto;padding:0 24px}
 header{padding-top:32px}
 h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.15;margin:0;color:var(--oxblood)}
 h1{font-size:30px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand a{display:block;line-height:0}
+.brand img{display:block}
 h2{font-size:24px;margin:44px 0 14px}
 p{margin:0}
 a{color:var(--garnet)}
@@ -75,12 +78,12 @@ details button{margin-top:10px}
 footer{margin-top:56px;padding-bottom:40px;color:var(--muted);font-size:15px}
 footer p{overflow-wrap:anywhere}
 [hidden]{display:none!important}
-@media(max-width:720px){.add{grid-template-columns:1fr}.decide{padding:24px 20px}li{flex-direction:column;gap:4px}}
+@media(max-width:720px){h1{font-size:25px}.add{grid-template-columns:1fr}.decide{padding:24px 20px}li{flex-direction:column;gap:4px}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Social Media Salvager</h1>
+  <div class="brand"><a href="https://www.linkedin.com/in/hishamalaaedin" target="_blank" rel="noopener noreferrer" title="Made by Hisham Alaaedin"><img src="/ha-mark.svg" width="32" height="32" alt="Hisham Alaaedin on LinkedIn"></a><h1>Social Media Salvager</h1></div>
   <p class="sub">Capture once, then decide what it is worth.</p>
   <form class="add" id="add">
     <div><label for="link">Link</label><input id="link" required autocomplete="off" placeholder="https://"></div>

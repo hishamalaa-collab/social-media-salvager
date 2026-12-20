@@ -17,12 +17,13 @@ from . import VERSION, config, engine, packet, sources, store
 
 HOST = "127.0.0.1"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/ha-mark.svg": ("ha-mark.svg", "image/svg+xml"),
           "/fonts/kufam-700.ttf": ("fonts/kufam-700.ttf", "font/ttf"),
           "/fonts/plex-400.ttf": ("fonts/plex-400.ttf", "font/ttf"),
           "/fonts/plex-600.ttf": ("fonts/plex-600.ttf", "font/ttf"),
           "/fonts/plex-arabic-400.ttf": ("fonts/plex-arabic-400.ttf", "font/ttf"),
           "/fonts/plex-arabic-600.ttf": ("fonts/plex-arabic-600.ttf", "font/ttf")}
-CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'nonce-{n}'; font-src 'self'; "
+CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'nonce-{n}'; font-src 'self'; img-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 PUBLIC = ("key", "id", "url", "source", "kind", "title", "author", "note", "state", "incomplete", "missing",
           "reason", "ack", "problem", "verdict", "verdict_reason", "adopted_to", "park_until", "due", "packet",

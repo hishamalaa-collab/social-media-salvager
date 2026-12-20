@@ -34,7 +34,7 @@ DEFAULTS: dict = {
     "check_every_seconds": 120,
     "max_video_minutes": 180,
     "sources": {"tiktok_comments": False},
-    "speech": {"model_dir": "", "threads": 4},
+    "speech": {"model": "small", "model_dir": "", "threads": 4},
     "frames": {"count": 4, "candidates": 12, "max_width": 1080, "jpg_quality": 3,
                "sample_seconds": 0.5, "black_luma": 24, "blur_ratio": 0.35,
                "text_every_seconds": 2.0, "text_max_frames": 30, "scene_threshold": 12.0},
@@ -110,7 +110,8 @@ COMMENTS = {
     "media": '"none", "frames" (a few stills) or "all" (the video file too).',
     "start_at_signin": "Change this with: social-media-salvager --setup",
     "tiktok_comments": "Off by default. See the README before you turn it on.",
-    "model_dir": "The folder that holds model.bin. Empty = the one the installer downloaded.",
+    "model": '"small", or "medium": better with Arabic dialect, 1.5 GB more. Change it with: social-media-salvager --speech-model medium',
+    "model_dir": "A folder that holds model.bin, to use instead. Empty = the model named above.",
 }
 
 
@@ -199,11 +200,12 @@ def find_model(cfg: Config | None = None) -> Path | None:
     own = cfg["speech"].get("model_dir")
     if own and is_model(Path(own).expanduser()):
         return Path(own).expanduser()
-    if is_model(app_dir() / "models" / "small"):
-        return app_dir() / "models" / "small"
+    size = cfg["speech"].get("model") or "small"
+    if is_model(app_dir() / "models" / size):
+        return app_dir() / "models" / size
     hub = Path(os.environ.get("HF_HUB_CACHE") or
                Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface") / "hub")
-    for snap in sorted((hub / "models--Systran--faster-whisper-small" / "snapshots").glob("*")):
+    for snap in sorted((hub / f"models--Systran--faster-whisper-{size}" / "snapshots").glob("*")):
         if is_model(snap):
             return snap
     return None

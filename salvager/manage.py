@@ -204,6 +204,80 @@ def update():
     print(f"yt-dlp {after}" + (" (was already the newest)" if after == before else f" (was {before})"))
 
 
+# The two speech models, pinned to one revision each, with each file's fingerprint and size
+MODELS = {
+    "small": ("536b0662742c02347bc0e980a01041f333bce120", {
+        "config.json": ("b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828", 2370),
+        "tokenizer.json": ("fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab", 2203239),
+        "vocabulary.txt": ("34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913", 459861),
+        "model.bin": ("3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671", 483546902)}),
+    "medium": ("08e178d48790749d25932bbc082711ddcfdfbc4f", {
+        "config.json": ("3622a2ddc41ec0e0fd4e68c13c6830f03b90c38d89aaad184de02c8c642cf807", 2257),
+        "tokenizer.json": ("fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab", 2203239),
+        "vocabulary.txt": ("34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913", 459861),
+        "model.bin": ("9b45e1009dcc4ab601eff815b61d80e60ce3fd8c74c1a14f4a282258286b51ae", 1527906378)}),
+}
+
+
+def _get_checked(url: str, dest: Path, sha: str, size: int):
+    import hashlib
+    import urllib.request
+    if dest.is_file() and dest.stat().st_size == size:
+        h = hashlib.sha256()
+        with dest.open("rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+        if h.hexdigest() == sha:
+            return
+    part, h, got = dest.with_name(dest.name + ".part"), hashlib.sha256(), 0
+    req = urllib.request.Request(url, headers={"User-Agent": f"social-media-salvager/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=60) as r, part.open("wb") as out:
+        for block in iter(lambda: r.read(1 << 20), b""):
+            out.write(block)
+            h.update(block)
+            got += len(block)
+            if size > 50_000_000:
+                print(f"\r  {dest.name}: {got / 1e6:,.0f} of {size / 1e6:,.0f} MB", end="", flush=True)
+    if size > 50_000_000:
+        print()
+    if got != size or h.hexdigest() != sha:
+        part.unlink(missing_ok=True)
+        raise OSError(f"{dest.name} is not the file expected (checksum)")
+    os.replace(part, dest)
+
+
+def speech_model(size: str, assume_yes: bool = False):
+    """Switch between the small and medium speech models, downloading one if it is not here."""
+    if size not in MODELS:
+        sys.exit(f"Choose small or medium, not {size}.")
+    cfg = config.load()
+    folder = app_dir() / "models" / size
+    revision, files = MODELS[size]
+    have = config.is_model(folder) or (size == "small" and config.find_model(config.Config(
+        {**cfg.data, "speech": {**cfg["speech"], "model": "small", "model_dir": ""}})))
+    if not have:
+        total = sum(n for _, n in files.values()) / 1e6
+        print(f"The {size} speech model is a {total:,.0f} MB download and takes {total:,.0f} MB on disk.")
+        if size == "medium":
+            print("It usually reads Arabic dialect better than small, and it transcribes more slowly.")
+        if not assume_yes and not yes("Download it?", False):
+            return print("Nothing was changed.")
+        folder.mkdir(parents=True, exist_ok=True)
+        base = f"https://huggingface.co/Systran/faster-whisper-{size}/resolve/{revision}/"
+        try:
+            for name, (sha, n) in files.items():
+                _get_checked(base + name, folder / name, sha, n)
+        except OSError as e:
+            sys.exit(f"The download stopped: {e}. Run the same command again; finished files are kept.")
+    was_running = stop()
+    cfg["speech"]["model"] = size
+    cfg["speech"]["model_dir"] = ""
+    config.save(cfg)
+    if was_running:
+        start()
+    print(f"Speech model: {size}. New captures use it.")
+
+
 def _version(pkg: str) -> str:
     try:
         return metadata.version(pkg)
@@ -248,7 +322,7 @@ def diagnose() -> Path:
            f"node: {tool_version('node', '--version')}",
            f"defuddle: {'found' if config.find_tool('defuddle', cfg) else 'not found'}",
            f"browser: {'found' if config.find_tool('chrome', cfg) else 'not found'}",
-           f"speech model: {'found' if config.find_model(cfg) else 'not found'}", "",
+           f"speech model: {cfg['speech'].get('model') or 'small'}, {'found' if config.find_model(cfg) else 'not found'}", "",
            f"Ending: {cfg['ending']} · media: {cfg['media']} · starts at sign-in: {cfg['start_at_signin']} · "
            f"TikTok comments: {cfg['sources'].get('tiktok_comments')}",
            f"Service running: {server.running()}",

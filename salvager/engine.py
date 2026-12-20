@@ -314,6 +314,13 @@ def process(job: dict, cfg: Config) -> str:
     try:
         c = capture(job, work, cfg, check)
         c.url = sources.clean_url(c.url)
+        thumb = None
+        if c.thumbnail.startswith(("http://", "https://")):
+            try:
+                thumb = media.save_thumbnail(c.thumbnail, work)
+            except Exception:
+                c.missing.append("thumbnail")
+            c.thumbnail = ""
         captured = store.now()
         cfg.packets.mkdir(parents=True, exist_ok=True)
         path = packet.packet_path(cfg.packets, c, captured[:10])
@@ -324,6 +331,11 @@ def process(job: dict, cfg: Config) -> str:
             for f in c.files:
                 shutil.move(str(f), dest / f.name)
                 kept.append(f"_media/{path.stem}/{f.name}")
+        if thumb:
+            dest = cfg.media / path.stem
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(thumb), dest / thumb.name)
+            c.thumbnail = f"_media/{path.stem}/{thumb.name}"
         store.write_text(path, packet.render(c, job["note"], job["via"], kept, captured))
         store.set_state(key, "captured", packet=path.name, url=c.url, source=c.source, kind=c.kind,
                         title=packet.headline(c.title, c.caption), author=packet.one_line(c.author, 80),

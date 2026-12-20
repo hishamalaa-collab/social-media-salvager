@@ -104,6 +104,31 @@ def fetch(url: str, work: Path, cfg: Config) -> tuple[dict, Path]:
     raise CaptureError("the video would not download in any format", " | ".join(errors[:3]), transient=True)
 
 
+# ------------------------------------------------------------------ thumbnail
+
+THUMB_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+               "image/avif": ".avif"}
+
+
+def save_thumbnail(url: str, work: Path) -> Path:
+    """Keep the cover picture itself: platform image links expire within days."""
+    import yt_dlp
+    from yt_dlp.networking import Request
+    from yt_dlp.networking.impersonate import ImpersonateTarget
+    with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "logger": _Quiet(), "socket_timeout": 20}) as ydl:
+        try:
+            r = ydl.urlopen(Request(url, extensions={"impersonate": ImpersonateTarget("chrome")}))
+        except Exception:
+            r = ydl.urlopen(Request(url))           # no browser lookalike available: plain request
+        kind = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        data = r.read(10_000_001)
+    if kind not in THUMB_TYPES or not data or len(data) > 10_000_000:
+        raise ValueError(f"not a usable picture ({kind or 'unknown type'}, {len(data)} bytes)")
+    path = work / ("thumbnail" + THUMB_TYPES[kind])
+    path.write_bytes(data)
+    return path
+
+
 # ------------------------------------------------------------------ promised links
 
 def tiktok_links(info: dict, cfg: Config) -> tuple[list, list]:

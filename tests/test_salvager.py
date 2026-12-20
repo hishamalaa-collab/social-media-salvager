@@ -340,6 +340,26 @@ class Page(Base):
                                   {"key": j["key"], "verdict": "adopt", "reason": "x", "to": "a list"}, **t)[0], 200)
         self.assertEqual(packet.read_fields(p)["adopted_to"], "a list")
 
+    def test_thumbnail_is_kept_beside_the_packet(self):
+        def saved(url, work):
+            f = work / "thumbnail.jpg"
+            f.write_bytes(b"\xff\xd8 picture")
+            return f
+        with mock.patch.object(media, "save_thumbnail", saved):
+            j, p = self.one(thumbnail="https://cdn.example/pic.jpg?x-expires=1")
+        f = packet.read_fields(p)
+        self.assertEqual(f["thumbnail"], f"_media/{p.stem}/thumbnail.jpg")
+        self.assertTrue((self.cfg.media / p.stem / "thumbnail.jpg").is_file())
+        self.assertNotIn("thumbnail", f["missing"])
+
+    def test_thumbnail_that_will_not_load_is_named_missing(self):
+        with mock.patch.object(media, "save_thumbnail", side_effect=OSError("gone")):
+            j, p = self.one(thumbnail="https://cdn.example/pic.jpg")
+        f = packet.read_fields(p)
+        self.assertEqual(f["thumbnail"], "")
+        self.assertIn("thumbnail", f["missing"])
+        self.assertTrue(j["incomplete"])
+
     def test_mark_is_served(self):
         code, svg = self.ask("GET", "/ha-mark.svg")
         self.assertEqual(code, 200)
@@ -366,6 +386,22 @@ class CommandLine(Base):
                 self.assertIn("Nothing was run", text)
             self.assertEqual(self.call("--help")[0], 0)
         self.assertEqual(self.jobs(), [])
+
+    def test_speech_model_switch(self):
+        got = []
+
+        def fake_get(url, dest, sha, size):
+            got.append(url)
+            dest.write_bytes(b"x")
+        with mock.patch.object(manage, "_get_checked", fake_get), mock.patch.object(manage, "stop", return_value=False):
+            code, text = self.call("--speech-model", "medium", "--yes")
+        self.assertEqual(len(got), 4)
+        self.assertTrue(all("faster-whisper-medium/resolve/08e178d" in u for u in got))
+        self.assertEqual(config.load()["speech"]["model"], "medium")
+        self.assertEqual(config.find_model(), config.app_dir() / "models" / "medium")
+        self.assertIn("Speech model: medium", text)
+        self.assertEqual(self.call("--speech-model", "large")[0], "Choose small or medium, not large.")
+        self.assertEqual(self.call("--speech-model")[0], 2)
 
     def test_review_file_holds_waiting_only(self):
         j, _ = self.one()

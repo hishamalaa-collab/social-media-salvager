@@ -104,6 +104,16 @@ park_until: "15/01/2027"
 
 It leaves the queue, and on 15/01/2027 it comes back.
 
+## Arabic videos
+
+Transcripts of spoken Arabic dialect, Egyptian for example, are rough with the default speech model, `small`: you get the gist, but some words come out wrong. If you mainly save Arabic, switch to the larger `medium` model. It is a 1.5 GB download, takes 1.5 GB on disk, and transcribes more slowly:
+
+```
+social-media-salvager --speech-model medium
+```
+
+To go back, run `social-media-salvager --speech-model small`. Text on screen and in screenshots is read separately, and is not affected.
+
 ## Privacy
 
 - **Stays on your computer:** your captures, notes, verdicts and settings, and all the transcribing and text reading.
@@ -131,6 +141,8 @@ Platforms change often. First run:
 ```
 social-media-salvager --update
 ```
+
+This installs the newest version of yt-dlp, the part that downloads videos, straight from its publisher. Unlike the installer, it does not check the download against a fixed fingerprint, because yt-dlp changes too often to pin one.
 
 SMS never logs in, so private posts fail, with the reason shown. For those, save a screenshot in the drop folder.
 

@@ -24,6 +24,7 @@ Capture a saved post, then decide: adopt, park or drop.
 
   --setup                change where captures land, the ending, and the rest
   --start, --stop        start or stop checking in the background
+  --speech-model medium  better transcripts of Arabic dialect (1.5 GB download); small to go back
   --update               get the newest yt-dlp (do this first when a site stops working)
   --diagnose             write a small problem report with no personal content
   --uninstall            remove SMS; you choose whether your captures stay
@@ -123,6 +124,12 @@ def _main(args: list[str]):
         args = [a for a in args if a != "--keep-captures"]
         _no_more(args)
         return manage.uninstall(keep)
+    if cmd == "--speech-model":
+        sure = "--yes" in args
+        args = [a for a in args if a != "--yes"]
+        if len(args) != 1:
+            die("--speech-model needs small or medium")
+        return manage.speech_model(args[0], sure)
     if cmd == "--update":
         _no_more(args)
         return manage.update()

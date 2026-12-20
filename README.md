@@ -22,7 +22,7 @@ You need Windows 11 on an Intel or AMD processor, and an internet connection. Yo
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". Then you answer yes or no.
+Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". With nothing there yet, it is about 770 MB to download and 1.3 GB on disk. Then you answer yes or no.
 
 After that come a few questions: where your captures land, who goes through them with you, what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
 

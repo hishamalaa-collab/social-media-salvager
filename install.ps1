@@ -104,7 +104,7 @@ $found.chrome = Find-File @((Find-Command "chrome.exe"), "C:\Program Files\Googl
     "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe", (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe"),
     "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "C:\Program Files\Microsoft\Edge\Application\msedge.exe")
 
-# ---------------------------------------------------------------- the parts, in MB. Downloads are measured; the space on disk is an estimate until the clean install is measured
+# ---------------------------------------------------------------- the parts, in MB (millions of bytes), measured on a clean Windows 11
 
 $UvUrl   = "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip"
 $UvHash  = "4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f"
@@ -112,6 +112,8 @@ $NodeUrl = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip"
 $NodeHash = "d2547f11d5f9b9d227c73ae32ce7c47ea9acfdf1fe77421268909c5e0c37de1e"
 $TessUrl = "https://github.com/UB-Mannheim/tesseract/releases/download/v5.4.0.20240606/tesseract-ocr-w64-setup-5.4.0.20240606.exe"
 $TessHash = "c885fff6998e0608ba4bb8ab51436e1c6775c2bafc2559a19b423e18678b60c9"
+$ZipUrl  = "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.msi"
+$ZipHash = "6dc822569e777d9a3ecd5ffcbc22b55600af87e6c5d9810a64e8566cf5a4af9f"
 $DataUrl = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0"
 $DataHash = @{ ara = "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729"; eng = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2" }
 $ModelUrl = "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120"
@@ -123,20 +125,21 @@ $ModelHash = @{
 }
 
 $parts = @(
-    @{ key = "setup";     name = "Setup helper (uv)";                   down = 16;  disk = 45 }
-    @{ key = "python";    name = "Python 3.12";                         down = 22;  disk = 75 }
-    @{ key = "packages";  name = "Capture and speech packages";         down = 139; disk = 420 }
+    @{ key = "setup";     name = "Setup helper (uv)";                   down = 16;  disk = 33 }
+    @{ key = "python";    name = "Python 3.12";                         down = 22;  disk = 65 }
+    @{ key = "packages";  name = "Capture and speech packages";         down = 139; disk = 405 }
     @{ key = "ffmpeg";    name = "ffmpeg (joins picture and sound)";    down = 0;   disk = 0 }
     @{ key = "model";     name = "Speech model (Whisper small)";        down = 486; disk = 486 }
-    @{ key = "tesseract"; name = "Tesseract (text on screen)";          down = 50;  disk = 170 }
+    @{ key = "tesseract"; name = "Tesseract (text on screen)";          down = 52;  disk = 171 }
     @{ key = "tessdata";  name = "Arabic and English text data";        down = 6;   disk = 6 }
-    @{ key = "node";      name = "Node (runs the page reader)";         down = 42;  disk = 110 }
-    @{ key = "defuddle";  name = "Defuddle (reads web pages)";          down = 4;   disk = 24 }
+    @{ key = "node";      name = "Node (runs the page reader)";         down = 42;  disk = 114 }
+    @{ key = "defuddle";  name = "Defuddle (reads web pages)";          down = 3;   disk = 12 }
     @{ key = "chrome";    name = "Chrome or Edge (a few pages need it)"; down = 0;  disk = 0 }
 )
 $done = @{
     setup     = (Test-Path (Join-Path $Tools "uv.exe"))
     python    = (Test-Path (Join-Path $App "python"))
+    packages  = (Test-Path (Join-Path $App "venv\Scripts\social-media-salvager.exe"))
     tesseract = (Test-Path (Join-Path $Tools "tesseract\tesseract.exe"))
     tessdata  = (Test-Path (Join-Path $Tools "tessdata\eng.traineddata"))
     node      = (Test-Path (Join-Path $Tools "node\node.exe"))
@@ -260,12 +263,16 @@ if (-not $found.tesseract -and -not $done.tesseract) {
     Write-Host "Tesseract ..."
     $exe = Join-Path $Temp "tesseract-setup.exe"
     Get-Part $TessUrl $exe $TessHash
-    # Unpacked into SMS's own folder for this user only: no administrator prompt, no PATH change
-    $dir = Join-Path $Tools "tesseract"
-    $env:__COMPAT_LAYER = "RunAsInvoker"
-    $proc = Start-Process -FilePath $exe -ArgumentList "/S /CurrentUser /D=$dir" -Wait -PassThru
-    Remove-Item Env:\__COMPAT_LAYER
-    if (-not (Test-Path -LiteralPath (Join-Path $dir "tesseract.exe"))) { Stop-Install "Tesseract did not unpack (code $($proc.ExitCode))" }
+    # Unpacked, never run: its own setup ignores the folder it is given and registers itself with Windows.
+    # 7-Zip opens the setup file, and is itself only unpacked, into the downloads folder that is removed at the end.
+    $msi = Join-Path $Temp "7zip.msi"; $z = Join-Path $Temp "7zip"; $dir = Join-Path $Tools "tesseract"
+    Get-Part $ZipUrl $msi $ZipHash
+    $proc = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$z`"" -Wait -PassThru
+    $7z = Join-Path $z "Files\7-Zip\7z.exe"
+    if (-not (Test-Path -LiteralPath $7z)) { Stop-Install "7-Zip did not unpack (code $($proc.ExitCode))" }
+    $null = Invoke-Quiet $7z @("x", "-y", "-o$dir", $exe, "-x!`$PLUGINSDIR", "-x!tessdata\*.traineddata",
+        "-x!*training.exe", "-x!lstmeval.exe", "-x!text2image.exe", "-x!set_unicharset*.exe", "-x!unicharset*.exe", "-x!shapeclustering.exe", "-x!classifier_tester.exe", "-x!combine_*.exe")
+    if (-not (Invoke-Quiet (Join-Path $dir "tesseract.exe") @("--version"))) { Stop-Install "Tesseract did not unpack" }
 }
 if (-not $done.tessdata) {
     $td = Join-Path $Tools "tessdata"
@@ -293,7 +300,7 @@ if (-not $done.defuddle) {
     $npm = Join-Path (Split-Path $nodeExe) "node_modules\npm\bin\npm-cli.js"
     if (-not (Test-Path -LiteralPath $npm)) { Stop-Install "npm was not found beside $nodeExe. Run the installer again with -Fresh." }
     Push-Location $dd
-    try { Invoke-Step "The page reader" $nodeExe @($npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--loglevel=error", "--cache", (Join-Path $Temp "npm-cache")) } finally { Pop-Location }
+    try { Invoke-Step "The page reader" $nodeExe @($npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--no-update-notifier", "--loglevel=error", "--cache", (Join-Path $Temp "npm-cache")) } finally { Pop-Location }
 }
 
 if (-not $found.model -and -not $done.model) {
@@ -327,7 +334,7 @@ $env:Path = "$env:Path;$bin"
 if ($Model) { $null = Invoke-Quiet $vpy @("-c", "import sys; from salvager import config as c; x = c.load(); x.data['speech']['model_dir'] = sys.argv[1]; c.save(x)", $found.model) }
 
 Remove-Item -LiteralPath $Temp -Recurse -Force -ErrorAction SilentlyContinue
-$size = (Get-ChildItem -LiteralPath $App -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1MB
+$size = (Get-ChildItem -LiteralPath $App -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1e6
 Write-Host ""
 Write-Host ("Installed in {0:N0} min {1:N0} s. Space used: {2:N0} MB." -f [math]::Floor($clock.Elapsed.TotalMinutes), $clock.Elapsed.Seconds, $size)
 

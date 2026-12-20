@@ -164,6 +164,7 @@ def find_tool(name: str, cfg: Config | None = None) -> str | None:
     if name == "tesseract":
         return _first(own, tools / "tesseract" / f"tesseract{exe}", shutil.which("tesseract"),
                       r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+                      Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe",
                       "/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract")
     if name == "node":
         return _first(own, tools / "node" / ("node.exe" if WINDOWS else "bin/node"), shutil.which("node"),

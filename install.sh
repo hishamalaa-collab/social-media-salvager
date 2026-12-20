@@ -44,11 +44,11 @@ here() { [ -e "$1" ] && echo "already installed by SMS" || true; }
 echo; echo "Social Media Salvager"; echo "Capture a saved post, then decide what it is worth."; echo
 row Part Download "On disk" ""
 part "Setup helper (uv)" 15 40 "$(here "$TOOLS/uv")"
-part "Python 3.12" 20 70 "${PY:+found, skipping}$([ -z "$PY" ] && here "$APP/python")"
-part "Capture and speech packages" 97 400 ""
+part "Python 3.12" 23 70 "${PY:+found, skipping}$([ -z "$PY" ] && here "$APP/python")"
+part "Capture and speech packages" 97 400 "$(here "$APP/venv/bin/social-media-salvager")"
 part "Speech model (Whisper small)" 486 486 "${FOUND_MODEL:+found, skipping}$([ -z "$FOUND_MODEL" ] && here "$APP/models/small/model.bin")"
 part "Node (runs the page reader)" 59 200 "${NODE:+found, skipping}$([ -z "$NODE" ] && here "$TOOLS/node/bin/node")"
-part "Defuddle (reads web pages)" 4 24 "$(here "$TOOLS/defuddle/node_modules/defuddle/dist/cli.js")"
+part "Defuddle (reads web pages)" 3 12 "$(here "$TOOLS/defuddle/node_modules/defuddle/dist/cli.js")"
 row "Text on screen" - - "macOS reads it, nothing to install"
 row Total "$DOWN MB" "$DISK MB" ""
 echo; echo "  It all goes into $APP"
@@ -86,7 +86,7 @@ fi
 if [ ! -f "$TOOLS/defuddle/node_modules/defuddle/dist/cli.js" ]; then
   echo "Page reader ..."; mkdir -p "$TOOLS/defuddle"; cp "$SRC/page-reader/"package*.json "$TOOLS/defuddle/"
   ( cd "$TOOLS/defuddle"; [ -n "$NODE" ] || export PATH="$TOOLS/node/bin:$PATH"
-    npm ci --ignore-scripts --no-audit --no-fund --loglevel=error --cache "$TMP/npm-cache" ) || stop "the page reader did not install"
+    npm ci --ignore-scripts --no-audit --no-fund --no-update-notifier --loglevel=error --cache "$TMP/npm-cache" ) || stop "the page reader did not install"
 fi
 if [ -z "$FOUND_MODEL" ] && [ ! -f "$APP/models/small/model.bin" ]; then
   echo "Speech model (the big one; a few minutes on a normal connection) ..."; M="$APP/models/small"; mkdir -p "$M"

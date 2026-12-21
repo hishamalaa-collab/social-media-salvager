@@ -31,7 +31,7 @@ Bring me one packet at a time:
 
 1. What it is and what it claims, in two or three lines.
 2. Whether it holds up: does it exist, does it do what it says, what is missing? A packet with `incomplete: true` names what SMS could not get under `missing`.
-3. How it could be useful, weighed against `note`, which is why I saved it. Say plainly if it is a gimmick.
+3. How it could be useful, weighed against `note`, which is why I saved it. Say plainly if it is a gimmick. `depth` says how much I want: `brief` means keep it to a few short lines; `full` means go through every step and point, keeping numbers, names and settings; `standard` is in between.
 4. Ask me for a verdict: adopt, park or drop.
 
 ## 4. Record my verdict, only after I give it

@@ -29,6 +29,7 @@ DEFAULTS: dict = {
     "ending": "session",            # session | agent
     "handoff_dir": "",              # agent ending only; empty = <captures_dir>/handoff
     "media": "frames",              # none | frames | all
+    "phone_app": "",                # "" (files only) | ticktick
     "start_at_signin": False,
     "port": 8377,
     "check_every_seconds": 120,
@@ -64,6 +65,10 @@ class Config:
     @property
     def inbox(self) -> Path:
         return self.captures_root / "inbox.md"
+
+    @property
+    def links(self) -> Path:
+        return self.captures_root / "links"
 
     @property
     def drop(self) -> Path:
@@ -108,6 +113,7 @@ COMMENTS = {
     "ending": '"session" = you decide in a chat or coding session. "agent" = your always-on agent picks captures up.',
     "handoff_dir": "Agent ending only: the folder your agent watches. Empty = the handoff folder beside your captures.",
     "media": '"none", "frames" (a few stills) or "all" (the video file too).',
+    "phone_app": '"ticktick", or "" for files only. Change it with: social-media-salvager --ticktick',
     "start_at_signin": "Change this with: social-media-salvager --setup",
     "tiktok_comments": "Off by default. See the README before you turn it on.",
     "model": '"small", or "medium": better with Arabic dialect, 1.5 GB more. Change it with: social-media-salvager --speech-model medium',

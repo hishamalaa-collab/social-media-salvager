@@ -23,6 +23,8 @@ Capture a saved post, then decide: adopt, park or drop.
   --dismiss ID           take a failed capture off the list
 
   --setup                change where captures land, the ending, and the rest
+  --ticktick             send posts from your phone through TickTick (a guided, five-minute setup)
+  --ticktick off         stop reading TickTick; the links folder and inbox.md keep working
   --start, --stop        start or stop checking in the background
   --speech-model medium  better transcripts of Arabic dialect (1.5 GB download); small to go back
   --update               get the newest yt-dlp (do this first when a site stops working)
@@ -77,6 +79,8 @@ def print_status(cfg):
     for j in q:
         print(f"  {j['id']}  {j['title'] or j['url']}" + ("  [incomplete]" if j["incomplete"] else "")
               + ("  [back from parking]" if j.get("due") else "") + (f"  [{j['problem']}]" if j["problem"] else ""))
+    if d.get("app_problem"):
+        print(f"\nPhone app: {d['app_problem']}")
     failed = [j for j in d["jobs"] if j["state"] == "failed"]
     if failed:
         print("\nFailed:")
@@ -124,6 +128,11 @@ def _main(args: list[str]):
         args = [a for a in args if a != "--keep-captures"]
         _no_more(args)
         return manage.uninstall(keep)
+    if cmd == "--ticktick":
+        off = args == ["off"]
+        if args and not off:
+            die("--ticktick takes nothing, or off")
+        return manage.phone_app("" if off else "ticktick")
     if cmd == "--speech-model":
         sure = "--yes" in args
         args = [a for a in args if a != "--yes"]

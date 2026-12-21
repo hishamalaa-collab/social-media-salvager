@@ -129,7 +129,7 @@ def new_job(url: str, note: str, via: str, **kw) -> dict:
             "id": "", "source": "", "kind": "", "title": "", "author": "", "packet": "",
             "incomplete": False, "missing": [], "reason": "", "detail": "", "attempts": 0, "next_try": "",
             "ack": "", "verdict": "new", "verdict_reason": "", "adopted_to": "", "park_until": "",
-            "problem": "", "times": {"ready": now()}, **kw}
+            "problem": "", "depth": "standard", "ref": {}, "times": {"ready": now()}, **kw}
 
 
 def find(d: dict, key: str) -> dict | None:

@@ -10,14 +10,16 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import config, media, packet, pages, sources, store
+from . import config, connectors, history, media, packet, pages, sources, store
 from .config import Config
 from .media import CaptureError
 from .packet import Capture
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
+LINK_FILES = (".txt", ".md", ".url", ".webloc")
 UNREADABLE_IMAGES = (".heic", ".heif", ".gif")
 RETRY_AFTER_MIN = (10, 60, 360)         # a network failure is tried again by itself, three times
+DEPTHS = ("brief", "standard", "full")   # how much to capture; standard unless the note says otherwise
 INBOX_HEADER = """# SMS inbox
 
 One link per line. Add a note after a bar: `https://example.com/post | why I saved this`
@@ -36,7 +38,7 @@ def log(line: str):
 
 
 def make_folders(cfg: Config):
-    for d in (cfg.captures_root, cfg.packets, cfg.drop):
+    for d in (cfg.captures_root, cfg.packets, cfg.drop, cfg.links):
         d.mkdir(parents=True, exist_ok=True)
     if not cfg.inbox.exists():
         store.write_text(cfg.inbox, INBOX_HEADER)
@@ -44,20 +46,48 @@ def make_folders(cfg: Config):
 
 # ------------------------------------------------------------------ taking things in
 
-def add_link(d: dict, url: str, note: str, via: str) -> tuple[dict, bool]:
-    """Put a link in the queue. (job, True) when it is new, (the earlier job, False) when not."""
+def parse_depth(note: str, tags=()) -> tuple[str, str]:
+    """Capture depth from a tag (brief, full, standard), a #brief or #full anywhere in the note, or
+    brief or full as the note's first word. Returns (depth, the note without the depth word)."""
+    for t in tags or ():
+        t = str(t).strip().lower().lstrip("#")
+        if t in DEPTHS:
+            return t, note
+    note = note or ""
+    m = re.search(r"(?<![\w/])#(brief|full|standard)\b", note, re.I)
+    if m:
+        return m.group(1).lower(), re.sub(r"\s*(?<![\w/])#" + m.group(1) + r"\b", "", note, count=1).strip()
+    m = re.match(r"\s*(brief|full)\b(?:[\s:.,;-]+|$)", note, re.I)
+    if m:
+        return m.group(1).lower(), note[m.end():].strip()
+    return "standard", note.strip()
+
+
+def add_link(d: dict, url: str, note: str, via: str, tags=(), ref: dict | None = None) -> tuple[dict, bool]:
+    """Put a link in the queue. (job, True) when it is new, (the earlier job, False) when not.
+    tags: the to-do app's tags, for the depth. ref: where it came from, to mark it done later."""
+    depth, note = parse_depth(note, tags)
     cid = sources.capture_id(url)
     cid = d["aliases"].get(cid, cid)
     for j in d["jobs"]:
         if j["id"] == cid:
+            if ref and ref != j.get("ref"):     # the same post sent again: tick the new task too
+                if j["state"] == "failed" and j.get("ref"):
+                    d.setdefault("done_refs", []).append(j["ref"])
+                elif j["state"] != "failed":
+                    d.setdefault("done_refs", []).append(ref)
             if j["state"] == "failed":          # sharing it again is a wish to try again
-                j.update(state="ready", attempts=0, next_try="", reason="", detail="", note=note or j["note"])
+                j.update(state="ready", attempts=0, next_try="", reason="", detail="", note=note or j["note"],
+                         depth=depth)
+                if ref:
+                    j["ref"] = ref
                 j["times"]["ready"] = store.now()
                 return j, True
             return j, False
     url = sources.clean_url(url)
     src, kind = sources.classify(url)
-    job = store.new_job(url, packet.one_line(note, 1000), via, id=cid, source=src, kind=kind)
+    job = store.new_job(url, packet.one_line(note, 1000), via, id=cid, source=src, kind=kind, depth=depth,
+                        ref=ref or {})
     d["jobs"].append(job)
     return job, True
 
@@ -79,13 +109,102 @@ def parse_line(line: str) -> tuple[str, str] | None:
     return (url, note.strip()) if url else None
 
 
+def read_link_file(p: Path) -> list[tuple[str, str]]:
+    """One file from the links folder: (url, note) pairs. One link with any words around it is one
+    capture, the words its note. Several lines with links are several captures, as in inbox.md."""
+    text = "\n".join(_read_inbox(p))
+    if p.suffix.lower() in (".url", ".webloc"):         # a saved shortcut: only the link matters
+        url = sources.first_url(text)
+        return [(url, "")] if url else []
+    with_links = [x for x in text.splitlines() if sources.first_url(x)]
+    if len(with_links) > 1:
+        return [item for item in map(parse_line, with_links) if item]
+    url = sources.first_url(text)
+    if not url:
+        return []
+    note = text.replace(url, " ").replace("|", " ")
+    return [(url, packet.one_line(note))]
+
+
+def _quiet(p: Path, settle: float) -> bool:
+    return not settle or p.stat().st_mtime <= time.time() - settle
+
+
+def take_from_app(cfg: Config) -> list[tuple[str, str, str, list, str]]:
+    """Open tasks in the person's to-do app: (mark, url, note, tags, task ref). A task without a
+    link is left alone. If the app cannot be reached, nothing is lost: it is read next time."""
+    app = connectors.get(cfg["phone_app"]) if cfg["phone_app"] else None
+    if not app or not app.is_set_up():
+        return []
+    try:
+        tasks = app.open_tasks()
+        problem = ""
+    except connectors.SignInNeeded as e:
+        tasks, problem = [], str(e)
+    except Exception as e:
+        tasks, problem = [], f"{app.name} could not be reached just now; it is tried again on the next check"
+        log(f"phone app: {type(e).__name__}: {packet.one_line(str(e), 200)}")
+    if problem != store.read().get("app_problem", ""):
+        with store.change() as d:
+            d["app_problem"] = problem
+        if problem:
+            log(f"phone app: {problem}")
+    out = []
+    for t in tasks:
+        url = sources.first_url(t.note) or sources.first_url(t.title)
+        if not url:
+            continue
+        note = packet.one_line(t.note.replace(url, " "))
+        out.append((f"{app.key}:{t.ref}", url, note, t.tags, t.ref))
+    return out
+
+
+def settle_tasks(cfg: Config):
+    """Tick the to-do app's task for each capture that is safely in the folder, so it stays in
+    the app as the person's history. A failed capture keeps its task open, to be seen."""
+    d = store.read()
+    todo = [(None, r) for r in d.get("done_refs", [])]
+    todo += [(j["key"], j["ref"]) for j in d["jobs"]
+             if j.get("ref") and not j["ref"].get("done") and j["state"] in ("captured", "delivered")]
+    if not todo:
+        return
+    done_keys, done_extra = [], []
+    for key, ref in todo:
+        app = connectors.get(ref.get("app", ""))
+        if not app or not app.is_set_up():
+            continue
+        try:
+            app.mark_done(ref["task"])
+        except connectors.SignInNeeded as e:
+            log(f"phone app: {e}")
+            break
+        except Exception as e:
+            log(f"phone app: could not tick a task yet: {type(e).__name__}")
+            break
+        (done_keys.append(key) if key else done_extra.append(ref))
+    if done_keys or done_extra:
+        with store.change() as d:
+            d["done_refs"] = [r for r in d.get("done_refs", []) if r not in done_extra]
+            for j in d["jobs"]:
+                if j["key"] in done_keys:
+                    j["ref"]["done"] = True
+
+
 def take_in(cfg: Config, settle: float = 0):
-    """New inbox lines and new images. settle: leave a file alone until it has been quiet for
-    that many seconds, so a line still being typed or synced is not read half-way."""
-    quiet_since = time.time() - settle
+    """New inbox lines, link files, to-do app tasks and images. settle: leave a file alone until
+    it has been quiet for that many seconds, so a line still being typed or synced is not read
+    half-way. SMS never writes to the inbox file or the links folder: only the phone does."""
     lines = []
-    if cfg.inbox.exists() and (not settle or cfg.inbox.stat().st_mtime <= quiet_since):
+    if cfg.inbox.exists() and _quiet(cfg.inbox, settle):
         lines = [x for x in _read_inbox(cfg.inbox) if "example.com/post" not in x]
+    files = []
+    if cfg.links.is_dir():
+        for p in sorted(cfg.links.iterdir()):
+            if p.is_file() and p.suffix.lower() in LINK_FILES and not p.name.startswith(".") \
+                    and p.stat().st_size and _quiet(p, settle):
+                raw = p.read_bytes()
+                files.append((p, hashlib.sha256(p.name.encode() + b"\0" + raw).hexdigest()[:16]))
+    tasks = take_from_app(cfg)
     images = []
     if cfg.drop.is_dir():
         for p in sorted(cfg.drop.iterdir()):
@@ -94,22 +213,32 @@ def take_in(cfg: Config, settle: float = 0):
                 images.append((p, hashlib.sha256(p.read_bytes()).hexdigest()[:16]))
     known = store.read()
     seen = set(known["seen_lines"])
-    fresh = []
+    fresh = []                                  # (mark, url, note, via, tags, ref)
     for line in lines:
         mark = hashlib.sha256(line.strip().encode()).hexdigest()[:16]
         item = parse_line(line)
         if item and mark not in seen:
             seen.add(mark)
-            fresh.append((mark, *item))
+            fresh.append((mark, *item, "the inbox file", (), None))
+    for p, mark in files:
+        if mark not in seen:
+            seen.add(mark)
+            fresh += [(mark, url, note, "the links folder", (), None) for url, note in read_link_file(p)]
+    for mark, url, note, tags, ref in tasks:
+        if mark not in seen:
+            seen.add(mark)
+            fresh.append((mark, url, note, connectors.CONNECTORS.get(cfg["phone_app"], "a to-do app"), tags,
+                          {"app": cfg["phone_app"], "task": ref}))
     ids = {j["id"] for j in known["jobs"]}
     new_images = [(p, h) for p, h in images if f"image:{h}" not in ids]
     if not fresh and not new_images:
         return
     with store.change() as d:
-        for mark, url, note in fresh:
-            if mark not in d["seen_lines"]:
-                d["seen_lines"].append(mark)
-                add_link(d, url, note, "the inbox file")
+        for mark, url, note, via, tags, ref in fresh:
+            if mark not in d["seen_lines"] or via == "the links folder":
+                if mark not in d["seen_lines"]:
+                    d["seen_lines"].append(mark)
+                add_link(d, url, note, via, tags, ref)
         for p, h in new_images:
             cid = f"image:{h}"
             if any(j["id"] == cid for j in d["jobs"]):
@@ -189,7 +318,19 @@ def _step(c: Capture, what: str, fn):
         return None
 
 
-def capture_video(url: str, src: str, work: Path, cfg: Config, check) -> Capture:
+def for_depth(cfg: Config, depth: str) -> Config:
+    """The settings for one capture at this depth. Full keeps three times the stills and reads
+    twice the frames for text on screen."""
+    if depth != "full":
+        return cfg
+    data = {**cfg.data, "frames": dict(cfg["frames"])}
+    f = data["frames"]
+    f["count"], f["candidates"] = max(int(f["count"]), 12), max(int(f["candidates"]), 36)
+    f["text_max_frames"] = int(f["text_max_frames"]) * 2
+    return Config(data)
+
+
+def capture_video(url: str, src: str, work: Path, cfg: Config, check, depth: str = "standard") -> Capture:
     info, file = media.fetch(url, work, cfg)
     tiktok = src == "tiktok"
     page = info.get("webpage_url") or url
@@ -214,7 +355,10 @@ def capture_video(url: str, src: str, work: Path, cfg: Config, check) -> Capture
         c.language = media.language_label(text or c.caption, lang)
         c.text = stamped if c.duration_s > 600 else text
         c.got.append("transcript" if text else "sound checked, no speech" if has_sound else "no sound in the video")
-    if not media.can_read_text(cfg):
+    brief = depth == "brief"
+    if brief:
+        c.got.append("brief: no stills and no text on screen, as asked")
+    elif not media.can_read_text(cfg):
         c.missing.append("on-screen text (Tesseract was not found)")
     else:
         shown = _step(c, "on-screen text",
@@ -222,13 +366,13 @@ def capture_video(url: str, src: str, work: Path, cfg: Config, check) -> Capture
         if shown is not None:
             c.onscreen = shown
             c.got.append("on-screen text" if shown else "stills checked, no text on screen")
-    if cfg["media"] != "none":
+    if cfg["media"] != "none" and not brief:
         c.files = _step(c, "stills", lambda: media.keyframes(file, c.duration_s, work / "stills", c.language, cfg)) or []
         if c.files:
             c.got.append(f"{len(c.files)} stills")
-        if cfg["media"] == "all":
-            c.files.append(file)
-            c.got.append("the video file")
+    if cfg["media"] == "all":
+        c.files = (c.files or []) + [file]
+        c.got.append("the video file")
 
     c.links = [("Caption", "", u) for u in sources.find_links(c.caption)]
     if tiktok:
@@ -267,7 +411,7 @@ def capture_image(file: Path, job: dict, work: Path, cfg: Config) -> Capture:
 def capture(job: dict, work: Path, cfg: Config, check) -> Capture:
     if job["kind"] == "image":
         return capture_image(Path(job.get("file", "")), job, work, cfg)
-    url = job["url"]
+    url, depth = job["url"], job.get("depth") or "standard"
     if not sources.platform_id(url):            # short and share links: find out where they lead
         url = sources.resolve_url(url)
     src, kind = sources.classify(url)
@@ -275,7 +419,7 @@ def capture(job: dict, work: Path, cfg: Config, check) -> Capture:
         check(sources.platform_id(url))
     if kind == "video" and not (src == "tiktok" and "/photo/" in url):
         try:
-            return capture_video(url, src, work, cfg, check)
+            return capture_video(url, src, work, for_depth(cfg, depth), check, depth)
         except Duplicate:
             raise
         except Exception as e:                  # a post without a video: read its words instead
@@ -336,7 +480,8 @@ def process(job: dict, cfg: Config) -> str:
             dest.mkdir(parents=True, exist_ok=True)
             shutil.move(str(thumb), dest / thumb.name)
             c.thumbnail = f"_media/{path.stem}/{thumb.name}"
-        store.write_text(path, packet.render(c, job["note"], job["via"], kept, captured))
+        store.write_text(path, packet.render(c, job["note"], job["via"], kept, captured,
+                                            job.get("depth") or "standard"))
         store.set_state(key, "captured", packet=path.name, url=c.url, source=c.source, kind=c.kind,
                         title=packet.headline(c.title, c.caption), author=packet.one_line(c.author, 80),
                         incomplete=bool(c.missing), missing=c.missing, reason="", detail="", next_try="")
@@ -347,6 +492,8 @@ def process(job: dict, cfg: Config) -> str:
         return f"captured{' (incomplete)' if c.missing else ''}: {path.name}"
     except Duplicate as dup:
         with store.change() as d:
+            if job.get("ref"):                  # the task for a post already captured: tick it
+                d.setdefault("done_refs", []).append(job["ref"])
             d["jobs"] = [j for j in d["jobs"] if j["key"] != key]
         log(f"already captured: {dup.cid}")
         return "already captured"
@@ -462,6 +609,15 @@ def read_verdicts(cfg: Config):
                     if changes[j["key"]]["state"] != j["state"]:
                         j["times"][changes[j["key"]]["state"]] = store.now()
                     j.update(changes[j["key"]])
+    _history(cfg)
+
+
+def _history(cfg: Config):
+    """Keep history.html in step. A folder that cannot be written to is no reason to stop."""
+    try:
+        history.write(cfg)
+    except OSError as e:
+        log(f"history.html not written: {type(e).__name__}")
 
 
 def give_verdict(cfg: Config, key: str, verdict: str, reason: str, to: str = "", until: str = "") -> dict:
@@ -547,6 +703,9 @@ def run_once(cfg: Config, settle: float = 0, say=lambda s: None) -> bool:
             say(f"{job['url']}")
             say("  " + process(job, cfg))
             hand_over(cfg)
+            settle_tasks(cfg)
+            _history(cfg)
+        settle_tasks(cfg)
         read_verdicts(cfg)
         return True
     finally:

@@ -23,7 +23,7 @@ Start by telling me how many are waiting. Then take them one at a time, oldest f
 
 1. **What it is.** Two or three lines: what it shows or claims, and who made it.
 2. **Is it real?** Say what holds up, what does not and what you cannot tell. A packet with `incomplete: true` names what SMS could not get under `missing`; do not guess at the missing part.
-3. **Is it useful to me?** Weigh it against `note`, which is why I saved it. If there is no note, ask me what caught my eye. Say plainly if it is a gimmick.
+3. **Is it useful to me?** Weigh it against `note`, which is why I saved it. If there is no note, ask me what caught my eye. Say plainly if it is a gimmick. `depth` says how much I want: `brief` means keep it to a few short lines; `full` means go through every step and point, keeping numbers, names and settings; `standard` is in between.
 4. **Ask for my verdict:** adopt, park or drop, with your recommendation. Ask for whatever is missing: what and where for adopt, why and what brings it back for park, why for drop.
 
 Never decide for me, and never record a verdict I have not given.

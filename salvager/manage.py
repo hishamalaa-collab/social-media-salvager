@@ -99,6 +99,10 @@ def setup(defaults: bool = False):
             ("frames", "A few stills from each video (recommended)"),
             ("all", "The stills and the whole video file (takes much more space)"),
             ("none", "Text only")], d["media"])
+        d["phone_app"] = ask("How will you send posts from your phone?", [
+            ("ticktick", "Through TickTick: share to a TickTick list (recommended; a five-minute setup)"),
+            ("", "Through files: save a small text file into the links folder (no other app)")],
+            d.get("phone_app") or "ticktick")
         d["start_at_signin"] = yes("Start checking your inbox by itself each time you sign in to this computer?",
                                    d["start_at_signin"] or first)
     Path(d["captures_dir"]).expanduser().mkdir(parents=True, exist_ok=True)
@@ -107,11 +111,53 @@ def setup(defaults: bool = False):
     if cfg["ending"] == "agent":
         cfg.handoff.mkdir(parents=True, exist_ok=True)
     made = write_instructions(cfg)
+    if d.get("phone_app") and not defaults:
+        connect_phone_app(cfg)
     set_signin(bool(d["start_at_signin"]))
     print(f"\nReady. Your captures live in {cfg.captures_root}")
     print(f"  Your instruction: {cfg.captures_root / made[0]}")
     print(f"  Save a link:      {COMMAND} \"https://...\" \"why I saved this\"")
     print(f"  Open the page:    {COMMAND}")
+
+
+def connect_phone_app(cfg: config.Config) -> bool:
+    """The guided sign-in for the chosen to-do app. If it does not finish, SMS falls back to the
+    links folder, and the person can try again later."""
+    from . import connectors
+    app = connectors.get(cfg["phone_app"])
+    try:
+        app.setup()
+        return True
+    except SystemExit as e:
+        print(f"\n{e}")
+    except (OSError, connectors.SignInNeeded) as e:
+        print(f"\n{app.name} could not be set up just now ({type(e).__name__}).")
+    cfg.data["phone_app"] = ""
+    config.save(cfg)
+    print(f"For now, SMS reads the links folder. Try {app.name} again later with: {COMMAND} --{app.key}")
+    return False
+
+
+def phone_app(key: str):
+    """--ticktick, or --ticktick off."""
+    from . import connectors
+    cfg = config.load()
+    if not config.is_set_up():
+        print("First, a short setup.")
+        setup()
+        cfg = config.load()
+    if not key:
+        cfg.data["phone_app"] = ""
+        config.save(cfg)
+        return print("SMS no longer reads your to-do app. The links folder and inbox.md keep working. "
+                     "Your sign-in stays saved until you uninstall.")
+    cfg.data["phone_app"] = key
+    if connect_phone_app(cfg):
+        config.save(cfg)
+        with store.change() as d:
+            d["app_problem"] = ""
+        print(f"\nDone. SMS checks {connectors.CONNECTORS[key]} every {cfg['check_every_seconds'] // 60} minutes"
+              " while it runs.")
 
 
 def background_cmd() -> list[str]:
@@ -325,6 +371,7 @@ def diagnose() -> Path:
            f"speech model: {cfg['speech'].get('model') or 'small'}, {'found' if config.find_model(cfg) else 'not found'}", "",
            f"Ending: {cfg['ending']} · media: {cfg['media']} · starts at sign-in: {cfg['start_at_signin']} · "
            f"TikTok comments: {cfg['sources'].get('tiktok_comments')}",
+           f"Phone app: {_app_line(cfg)}",
            f"Service running: {server.running()}",
            "Captures: " + ", ".join(f"{s} {sum(j['state'] == s for j in d['jobs'])}" for s in store.STATES), "",
            "Last errors:", *([scrub(x) for x in errors] or ["none"])]
@@ -334,9 +381,16 @@ def diagnose() -> Path:
     return p
 
 
+def _app_line(cfg) -> str:
+    from . import connectors
+    app = connectors.get(cfg["phone_app"]) if cfg["phone_app"] else None
+    problem = store.read().get("app_problem", "")
+    return (app.describe() if app else "none (files only)") + (f"; problem: {scrub(problem)}" if problem else "")
+
+
 # ------------------------------------------------------------------ uninstall
 
-MADE_BY_SMS = ("inbox.md", "captures", "drop", "handoff", "AGENT-INSTRUCTION.md", "SESSION-INSTRUCTION.md", "review.md")
+MADE_BY_SMS = ("inbox.md", "links", "history.html", "captures", "drop", "handoff", "AGENT-INSTRUCTION.md", "SESSION-INSTRUCTION.md", "review.md")
 
 
 def uninstall(keep: bool | None = None):

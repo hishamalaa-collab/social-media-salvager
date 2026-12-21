@@ -193,13 +193,14 @@ def packet_path(folder: Path, c: Capture, day: str) -> Path:
 TEXT_LABEL = {"video": "What was said", "page": "Page text", "post": "Post text"}
 
 
-def render(c: Capture, note: str, via: str, media: list[str], captured: str) -> str:
-    """media: file paths relative to the captures folder. captured: ISO date and time."""
+def render(c: Capture, note: str, via: str, media: list[str], captured: str, depth: str = "standard") -> str:
+    """media: file paths relative to the captures folder. captured: ISO date and time.
+    depth: brief, standard or full, as the person asked when saving it."""
     head = {
         "schema": SCHEMA, "id": c.id, "source": c.source, "kind": c.kind, "url": c.url,
         "title": one_line(c.title, 200), "author": one_line(c.author, 120), "published": c.published,
         "captured": captured, "language": c.language, "duration": mmss(c.duration_s) if c.duration_s else "",
-        "note": note, "saved_via": via, "state": "captured", "incomplete": bool(c.missing),
+        "note": note, "saved_via": via, "depth": depth, "state": "captured", "incomplete": bool(c.missing),
         "missing": c.missing, "media": media, "thumbnail": c.thumbnail,
         "ack": "", "ack_note": "",
         "verdict": "new", "verdict_reason": "", "adopted_to": "", "park_until": "", "verdict_date": "",
@@ -230,7 +231,7 @@ def render(c: Capture, note: str, via: str, media: list[str], captured: str) -> 
     prov = [f"- From: {c.source}, {c.url}"]
     if c.published:
         prov.append(f"- Published: {uk_date(c.published)}")
-    prov += [f"- Captured: {uk_date(captured)}, {captured[11:16]}, saved through {via}",
+    prov += [f"- Captured: {uk_date(captured)}, {captured[11:16]}, saved through {via}, depth {depth}",
              f"- Got: {', '.join(c.got) or 'nothing'}",
              f"- Missing: {', '.join(c.missing) or 'nothing'}"]
     parts += ["## Where this came from\n" + "\n".join(prov), "---\n" + FOOTER]

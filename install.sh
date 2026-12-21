@@ -3,17 +3,19 @@
 # Shows every part and its size first, and downloads nothing until you say yes.
 # Everything goes into one folder: ~/Library/Application Support/SocialMediaSalvager
 #
-#   bash install.sh [--model FOLDER] [--yes]
+#   bash install.sh [--model FOLDER] [--plan] [--yes]
+#   --plan shows what would be downloaded and the space it takes, then stops; changes nothing
 set -euo pipefail
 
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Windows, use install.ps1."; exit 1; }
 SRC="$(cd "$(dirname "$0")" && pwd)"
 APP="${SMS_HOME:-$HOME/Library/Application Support/SocialMediaSalvager}"
-TOOLS="$APP/tools"; TMP="$APP/downloads"; MODEL=""; YES=""
+TOOLS="$APP/tools"; TMP="$APP/downloads"; MODEL=""; YES=""; PLAN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) [ $# -ge 2 ] || { echo "--model needs a folder"; exit 2; }; MODEL="$2"; shift 2 ;;
     --yes) YES=1; shift ;;
+    --plan) PLAN=1; shift ;;
     *) echo "Not understood: $1"; exit 2 ;;
   esac
 done
@@ -54,6 +56,7 @@ row Total "$DOWN MB" "$DISK MB" ""
 echo; echo "  It all goes into $APP"
 echo "  It also adds the command to ~/.local/bin."
 echo "  To remove everything later: social-media-salvager --uninstall"; echo
+if [ -n "$PLAN" ]; then echo "That is the plan. Nothing was downloaded or changed."; exit 0; fi
 if [ -z "$YES" ]; then
   read -r -p "Download and install? (yes / no) " a
   case "$a" in y|Y|yes|YES|Yes) ;; *) echo "Nothing was downloaded or changed."; exit 0 ;; esac

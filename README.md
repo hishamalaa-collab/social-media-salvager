@@ -24,9 +24,11 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". With nothing there yet, it is about 770 MB to download and 1.3 GB on disk. Then you answer yes or no.
 
-After that come a few questions: where your captures land, who goes through them with you, what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
+After that come a few questions: where your captures land, who goes through them with you, how you send posts from your phone, what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
 
 **Already have the speech model?** SMS uses faster-whisper `small` and finds it in the usual Hugging Face folder. If yours is somewhere else, add `-Model "C:\path\to\it"` to the install command.
+
+**Rather have your AI assistant do it?** Open Claude Code, Codex or another coding agent in the unzipped folder and say `install SMS`. It follows [INSTALL-WITH-CLAUDE.md](INSTALL-WITH-CLAUDE.md): it checks what you already have, shows you the same download and space list, waits for your yes, runs the setup with you, and does a first capture together.
 
 **Mac:** `bash install.sh` is written for Apple silicon but has not been tested yet. **Linux:** there is no installer.
 
@@ -36,19 +38,43 @@ After that come a few questions: where your captures land, who goes through them
 |---|---|
 | Command | `social-media-salvager "https://..." "why I saved this"` |
 | Page | Type `social-media-salvager`, then paste the link |
-| Inbox file | Add a line to `inbox.md` in your captures folder: `https://... \| why I saved this` |
+| Phone, through TickTick (recommended) | Share the post to your TickTick list, with why you saved it in the description. SMS captures it and ticks the task. See [Share from your phone](docs/PHONE.md) |
+| Phone, through files | Save a small text file with the link and your note into the `links` folder of a synced captures folder. See [Share from your phone](docs/PHONE.md) |
 | Screenshot | Put the image in the `drop` folder. SMS moves it in with your captures |
-| Phone | See [Share from your phone](docs/PHONE.md) |
 
 Always put the link in quotes on the command line. If `sms` was free on your computer, it works as a short name for the command.
 
 The note matters: it is what each capture is weighed against later.
+
+## How much to capture
+
+Each capture has a depth. You do not have to choose: **standard** is the default. To choose, start your note with `brief` or `full`, or put `#brief` or `#full` anywhere in it. In TickTick, a tag `brief` or `full` works too. The depth word is taken out of the note.
+
+| Depth | What SMS keeps | What the assistant does | Use it for |
+|---|---|---|---|
+| **standard** | The words: caption, transcript, text on screen, links. Four stills from a video | Covers the main points | Most things |
+| **brief** | The words, without stills or text read off the screen | Keeps it to a few short lines | A quick "is this anything?" |
+| **full** | Everything in standard, with twelve stills and twice the screen reading | Goes through every step, keeping numbers, names and settings | A tutorial you will follow step by step |
+
+For example:
+
+```
+social-media-salvager "https://www.tiktok.com/@someone/video/123" "a new way to plan the week"
+social-media-salvager "https://www.tiktok.com/@someone/video/123" "brief: is this tool real?"
+social-media-salvager "https://www.youtube.com/watch?v=abc" "full: the setup steps for my own server"
+```
+
+The packet records the depth (`depth: full`), and the instructions tell your assistant what each one means.
 
 ## Your page
 
 `social-media-salvager` opens a page on your own computer. It shows what is ready, capturing, captured, delivered or failed, and the next capture that waits for your verdict. Close it and SMS keeps checking your inbox every two minutes. `social-media-salvager --stop` stops it.
 
 If SMS could only get part of a post, the capture is marked **incomplete** and names what is missing.
+
+## Your history
+
+`history.html`, in your captures folder, lists every capture, newest first: its title, where it came from, who made it, the date and your verdict (adopted, parked, dropped or still new), with a search box. SMS rewrites it after every capture and every verdict. It is one file that needs nothing else: it opens with SMS closed, and on your phone if your captures folder syncs. Nothing in it is fetched from the internet; the titles link to the original posts.
 
 ## Two endings
 
@@ -78,6 +104,7 @@ source: web
 url: "https://simonwillison.net/2024/Oct/17/video-scraping/"
 author: "Simon Willison"
 note: "a way to pull numbers out of screen recordings"
+depth: standard
 state: delivered
 incomplete: false
 verdict: new
@@ -114,10 +141,29 @@ social-media-salvager --speech-model medium
 
 To go back, run `social-media-salvager --speech-model small`. Text on screen and in screenshots is read separately, and is not affected.
 
+## Use a different app
+
+SMS needs only three things from a to-do app to use it as a phone route:
+
+1. read the open tasks in one list,
+2. read each task's note (and its tags, if it has them),
+3. mark a task done.
+
+Most to-do apps with a public API can do all three. Adding one is a small piece of Python in `salvager/connectors/`. The TickTick connector, `salvager/connectors/ticktick.py`, is the worked example; the steps are:
+
+1. Make `salvager/connectors/yourapp.py` with a class built on `Connector` (in `salvager/connectors/__init__.py`), giving it `open_tasks`, `mark_done`, `is_set_up`, `setup` and `describe`.
+2. In `setup`, have each person register their own app with the service and sign in with their own account. Keep the sign-in in a file in the SMS app folder, never in the captures folder, and ship no keys.
+3. Raise `SignInNeeded` with a plain sentence when the service refuses the sign-in, so SMS can say so on `--status`.
+4. Add it to `get` and `CONNECTORS` in `salvager/connectors/__init__.py`, and a `--yourapp` command in `salvager/cli.py` like `--ticktick`.
+5. Test it with a stand-in, as `FakeApp` does in `tests/test_salvager.py`.
+
+Only TickTick is built in.
+
 ## Privacy
 
 - **Stays on your computer:** your captures, notes, verdicts and settings, and all the transcribing and text reading.
 - **Leaves your computer:** requests to the sites you save from, and the downloads when you install or update. There is no account, no tracking and no telemetry.
+- **If you use TickTick,** what you share goes through your TickTick account, under TickTick's terms. SMS reads only the list you picked, and ticks tasks in it.
 - **Goes to your assistant:** the text of the packets you review, sent to whichever assistant you chose, under its own terms.
 - **If your captures folder syncs,** your sync service holds a copy.
 - The page only opens on your own computer, not on other devices on your network.

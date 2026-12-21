@@ -377,6 +377,20 @@ class CommandLine(Base):
                 code = e.code
         return code, out.getvalue() + err.getvalue()
 
+    def test_setup_answers_as_options(self):
+        target = self.tmp / "Synced" / "SMS"
+        with mock.patch.object(manage, "set_signin") as signin, mock.patch.object(manage, "stop", return_value=False):
+            code, out = self.call("--setup", "--captures", str(target), "--ending", "session", "--media", "none",
+                                  "--signin", "no")
+        self.assertEqual(code, 0, out)
+        cfg = config.load()
+        self.assertEqual((Path(cfg["captures_dir"]), cfg["media"], cfg["start_at_signin"]), (target.resolve(), "none", False))
+        self.assertTrue((target / "links").is_dir() and (target / "SESSION-INSTRUCTION.md").is_file())
+        signin.assert_called_with(False)
+        code, out = self.call("--setup", "--media", "everything")
+        self.assertEqual(code, 2)
+        self.assertEqual(config.load()["media"], "none")
+
     def test_unknown_never_runs(self):
         with mock.patch.object(engine, "run_once", side_effect=AssertionError("ran")), \
                 mock.patch.object(manage, "open_page", side_effect=AssertionError("opened")):

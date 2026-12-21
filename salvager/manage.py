@@ -80,10 +80,23 @@ POINTER = ("This folder holds saved posts from Social Media Salvager that wait f
            "Read SESSION-INSTRUCTION.md in this folder and follow it.\n")
 
 
-def setup(defaults: bool = False):
+def setup(defaults: bool = False, answers: dict | None = None):
+    """answers: the setup answers given as options instead of questions (captures, ending,
+    handoff, media, signin)."""
     cfg = config.load()
     d = cfg.data
     first = not config.is_set_up()
+    a = answers or {}
+    if a.get("captures"):
+        d["captures_dir"] = str(Path(a["captures"]).expanduser().resolve())
+    if a.get("ending"):
+        d["ending"] = a["ending"]
+    if a.get("handoff"):
+        d["handoff_dir"] = str(Path(a["handoff"]).expanduser().resolve())
+    if a.get("media"):
+        d["media"] = a["media"]
+    if a.get("signin"):
+        d["start_at_signin"] = a["signin"] == "yes"
     if not defaults:
         print("\nSetting up Social Media Salvager. Press Enter to take the answer in brackets.")
         d["captures_dir"] = ask_folder(

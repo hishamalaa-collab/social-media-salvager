@@ -23,6 +23,8 @@ Capture a saved post, then decide: adopt, park or drop.
   --dismiss ID           take a failed capture off the list
 
   --setup                change where captures land, the ending, and the rest
+  --setup --captures FOLDER --ending session|agent [--handoff FOLDER] --media frames|all|none --signin yes|no
+                         the same answers given at once, without questions (for an AI assistant installing SMS)
   --ticktick             send posts from your phone through TickTick (a guided, five-minute setup)
   --ticktick off         stop reading TickTick; the links folder and inbox.md keep working
   --start, --stop        start or stop checking in the background
@@ -114,9 +116,16 @@ def _main(args: list[str]):
         defaults = "--defaults" in args
         if defaults:
             args.remove("--defaults")
+        answers = {k: _option(args, f"--{k}") for k in ("captures", "ending", "handoff", "media", "signin")}
+        answers = {k: v for k, v in answers.items() if v}
         _no_more(args)
+        bad = [f"--{k} {v}" for k, v, ok in (
+            ("ending", answers.get("ending"), ("session", "agent")), ("media", answers.get("media"), ("frames", "all", "none")),
+            ("signin", answers.get("signin"), ("yes", "no"))) if v and v not in ok]
+        if bad:
+            die(f"Not understood: {', '.join(bad)}\nNothing was changed. See {COMMAND} --help")
         was_running = manage.stop()
-        manage.setup(defaults)
+        manage.setup(defaults or bool(answers), answers)
         if was_running:
             manage.start()
         return

@@ -6,9 +6,10 @@
 #
 # -Model <folder>  use a faster-whisper "small" model you already have
 # -Fresh           do not reuse tools found on this computer; fetch SMS's own copies
-# -Yes             take every default without asking (for tests)
+# -Plan            show what would be downloaded and the space it takes, then stop; changes nothing
+# -Yes             take every default without asking (for tests, or after a yes given to an AI assistant)
 
-param([string]$Model = "", [switch]$Fresh, [switch]$Yes)
+param([string]$Model = "", [switch]$Fresh, [switch]$Yes, [switch]$Plan)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -174,6 +175,7 @@ if ($drive.Free -and ($drive.Free / 1MB) -lt $need) {
     Stop-Install ("drive {0}: has {1:N0} MB free and this needs about {2:N0} MB while installing." -f $drive.Name, ($drive.Free / 1MB), $need)
 }
 Write-Host ""
+if ($Plan) { Write-Host "That is the plan. Nothing was downloaded or changed."; exit 0 }
 if (-not $found.model -and -not $done.model -and -not $Yes) {
     Write-Host "  Already have the faster-whisper small model somewhere else? Answer no, then run:"
     Write-Host "    powershell -ExecutionPolicy Bypass -File install.ps1 -Model <its folder>"

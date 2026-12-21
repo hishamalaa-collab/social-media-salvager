@@ -48,11 +48,11 @@ It takes a while: about 15 to 20 minutes on a fresh computer, mostly downloads. 
 
 Ask these one at a time, with the suggestion in brackets:
 
-1. **Where should your captures land?** [`Social Media Salvager` in their home folder.] To share from a phone through files, it must be a folder that syncs: iCloud Drive, Google Drive, OneDrive or Dropbox.
+1. **Where should your captures land?** [`Social Media Salvager` in their home folder.]
 2. **Who goes through the captures with you?** [a session] A chat or coding session they open when they want (Claude, ChatGPT, Claude Code, Codex, Antigravity), or their own always-on agent that watches a folder. For an agent, also ask which folder it watches.
 3. **What should be kept beside the text?** [a few stills] A few stills from each video, the stills and the whole video file (much more space), or text only.
 4. **Start checking by itself at sign-in?** [yes]
-5. **How will you send posts from your phone?** [TickTick] Through TickTick, a free to-do app (recommended; about five minutes to set up), or by saving small text files into a synced folder.
+5. **Do you want to send posts from your phone?** [yes] The phone route is TickTick, a free to-do app, with about five minutes of setup. Without it, they paste links into their SMS page on this computer.
 
 Then record the first four in one go. Use the real folder paths, in quotes:
 
@@ -68,7 +68,7 @@ If they chose **TickTick**, open a terminal window of its own for them, because 
 Start-Process powershell -ArgumentList '-NoExit', '-Command', 'social-media-salvager --ticktick'
 ```
 
-On a Mac: `open -a Terminal` and have them run `social-media-salvager --ticktick`. Tell them to follow the steps it prints and come back when it says Done. If they would rather do it later, that is fine: the links folder works meanwhile.
+On a Mac: `open -a Terminal` and have them run `social-media-salvager --ticktick`. Tell them to follow the steps it prints and come back when it says Done. If they would rather do it later, that is fine: they can paste links into their page meanwhile, and run `social-media-salvager --ticktick` when ready.
 
 ## Step 5: a first capture, together
 
@@ -80,7 +80,7 @@ social-media-salvager "<the link>" "<why they saved it>"
 
 A video takes about as long as it plays. When it says `captured`, open the packet it names, in the `captures` folder, and show them the top part and the first section. If it failed, read them the reason it gives.
 
-If they set up TickTick, ask them to share one post to their SMS inbox list from the phone, wait two minutes, run `social-media-salvager --run`, and check the task got ticked.
+If they set up TickTick, ask them to share one post to their SMS saves list from the phone, wait two minutes, run `social-media-salvager --run`, and check the task got ticked.
 
 ## Step 6: finish
 

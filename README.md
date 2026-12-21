@@ -24,7 +24,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". With nothing there yet, it is about 770 MB to download and 1.3 GB on disk. Then you answer yes or no.
 
-After that come a few questions: where your captures land, who goes through them with you, how you send posts from your phone, what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
+After that come a few questions: where your captures land, who goes through them with you, whether you want to send posts from your phone (through TickTick), what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
 
 **Already have the speech model?** SMS uses faster-whisper `small` and finds it in the usual Hugging Face folder. If yours is somewhere else, add `-Model "C:\path\to\it"` to the install command.
 
@@ -38,9 +38,8 @@ After that come a few questions: where your captures land, who goes through them
 |---|---|
 | Command | `social-media-salvager "https://..." "why I saved this"` |
 | Page | Type `social-media-salvager`, then paste the link |
-| Phone, through TickTick (recommended) | Share the post to your TickTick list, with why you saved it in the description. SMS captures it and ticks the task. See [Share from your phone](docs/PHONE.md) |
-| Phone, through files | Save a small text file with the link and your note into the `links` folder of a synced captures folder. See [Share from your phone](docs/PHONE.md) |
-| Screenshot | Put the image in the `drop` folder. SMS moves it in with your captures |
+| Phone, through TickTick | Share the post to your TickTick list, with why you saved it in the description. SMS captures it and ticks the task. See [Share from your phone](docs/PHONE.md) |
+| Screenshot | On your computer, put the image in the `drop` folder. SMS moves it in with your captures |
 
 Always put the link in quotes on the command line. If `sms` was free on your computer, it works as a short name for the command.
 
@@ -68,7 +67,7 @@ The packet records the depth (`depth: full`), and the instructions tell your ass
 
 ## Your page
 
-`social-media-salvager` opens a page on your own computer. It shows what is ready, capturing, captured, delivered or failed, and the next capture that waits for your verdict. Close it and SMS keeps checking your inbox every two minutes. `social-media-salvager --stop` stops it.
+`social-media-salvager` opens a page on your own computer. It shows what is ready, capturing, captured, delivered or failed, and the next capture that waits for your verdict. Close it and SMS keeps checking TickTick and the drop folder every two minutes. `social-media-salvager --stop` stops it.
 
 If SMS could only get part of a post, the capture is marked **incomplete** and names what is missing.
 
@@ -141,9 +140,9 @@ social-media-salvager --speech-model medium
 
 To go back, run `social-media-salvager --speech-model small`. Text on screen and in screenshots is read separately, and is not affected.
 
-## Use a different app
+## Use a different to-do app
 
-SMS needs only three things from a to-do app to use it as a phone route:
+TickTick is the only phone route built in. SMS needs only three things from a to-do app to use it instead:
 
 1. read the open tasks in one list,
 2. read each task's note (and its tags, if it has them),

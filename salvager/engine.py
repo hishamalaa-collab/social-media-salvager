@@ -16,16 +16,9 @@ from .media import CaptureError
 from .packet import Capture
 
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".webp")
-LINK_FILES = (".txt", ".md", ".url", ".webloc")
 UNREADABLE_IMAGES = (".heic", ".heif", ".gif")
 RETRY_AFTER_MIN = (10, 60, 360)         # a network failure is tried again by itself, three times
 DEPTHS = ("brief", "standard", "full")   # how much to capture; standard unless the note says otherwise
-INBOX_HEADER = """# SMS inbox
-
-One link per line. Add a note after a bar: `https://example.com/post | why I saved this`
-Social Media Salvager only reads this file, so your phone and your computer can both add to it.
-
-"""
 
 
 def log(line: str):
@@ -38,10 +31,8 @@ def log(line: str):
 
 
 def make_folders(cfg: Config):
-    for d in (cfg.captures_root, cfg.packets, cfg.drop, cfg.links):
+    for d in (cfg.captures_root, cfg.packets, cfg.drop):
         d.mkdir(parents=True, exist_ok=True)
-    if not cfg.inbox.exists():
-        store.write_text(cfg.inbox, INBOX_HEADER)
 
 
 # ------------------------------------------------------------------ taking things in
@@ -95,39 +86,6 @@ def add_link(d: dict, url: str, note: str, via: str, tags=(), ref: dict | None =
 def add(url: str, note: str = "", via: str = "the command line") -> tuple[dict, bool]:
     with store.change() as d:
         return add_link(d, url, note, via)
-
-
-def _read_inbox(path: Path) -> list[str]:
-    raw = path.read_bytes()
-    enc = "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
-    return raw.decode(enc, errors="replace").splitlines()
-
-
-def parse_line(line: str) -> tuple[str, str] | None:
-    left, _, note = line.partition("|")
-    url = sources.first_url(left)
-    return (url, note.strip()) if url else None
-
-
-def read_link_file(p: Path) -> list[tuple[str, str]]:
-    """One file from the links folder: (url, note) pairs. One link with any words around it is one
-    capture, the words its note. Several lines with links are several captures, as in inbox.md."""
-    text = "\n".join(_read_inbox(p))
-    if p.suffix.lower() in (".url", ".webloc"):         # a saved shortcut: only the link matters
-        url = sources.first_url(text)
-        return [(url, "")] if url else []
-    with_links = [x for x in text.splitlines() if sources.first_url(x)]
-    if len(with_links) > 1:
-        return [item for item in map(parse_line, with_links) if item]
-    url = sources.first_url(text)
-    if not url:
-        return []
-    note = text.replace(url, " ").replace("|", " ")
-    return [(url, packet.one_line(note))]
-
-
-def _quiet(p: Path, settle: float) -> bool:
-    return not settle or p.stat().st_mtime <= time.time() - settle
 
 
 def take_from_app(cfg: Config) -> list[tuple[str, str, str, list, str]]:
@@ -191,19 +149,9 @@ def settle_tasks(cfg: Config):
 
 
 def take_in(cfg: Config, settle: float = 0):
-    """New inbox lines, link files, to-do app tasks and images. settle: leave a file alone until
-    it has been quiet for that many seconds, so a line still being typed or synced is not read
-    half-way. SMS never writes to the inbox file or the links folder: only the phone does."""
-    lines = []
-    if cfg.inbox.exists() and _quiet(cfg.inbox, settle):
-        lines = [x for x in _read_inbox(cfg.inbox) if "example.com/post" not in x]
-    files = []
-    if cfg.links.is_dir():
-        for p in sorted(cfg.links.iterdir()):
-            if p.is_file() and p.suffix.lower() in LINK_FILES and not p.name.startswith(".") \
-                    and p.stat().st_size and _quiet(p, settle):
-                raw = p.read_bytes()
-                files.append((p, hashlib.sha256(p.name.encode() + b"\0" + raw).hexdigest()[:16]))
+    """New tasks in the person's to-do app and new images in the drop folder. settle: leave an
+    image alone until it has been quiet for a few seconds, so one still being saved is not read
+    half-way. There is no file for the phone to write: links come from the to-do app or the page."""
     tasks = take_from_app(cfg)
     images = []
     if cfg.drop.is_dir():
@@ -214,16 +162,6 @@ def take_in(cfg: Config, settle: float = 0):
     known = store.read()
     seen = set(known["seen_lines"])
     fresh = []                                  # (mark, url, note, via, tags, ref)
-    for line in lines:
-        mark = hashlib.sha256(line.strip().encode()).hexdigest()[:16]
-        item = parse_line(line)
-        if item and mark not in seen:
-            seen.add(mark)
-            fresh.append((mark, *item, "the inbox file", (), None))
-    for p, mark in files:
-        if mark not in seen:
-            seen.add(mark)
-            fresh += [(mark, url, note, "the links folder", (), None) for url, note in read_link_file(p)]
     for mark, url, note, tags, ref in tasks:
         if mark not in seen:
             seen.add(mark)
@@ -235,9 +173,8 @@ def take_in(cfg: Config, settle: float = 0):
         return
     with store.change() as d:
         for mark, url, note, via, tags, ref in fresh:
-            if mark not in d["seen_lines"] or via == "the links folder":
-                if mark not in d["seen_lines"]:
-                    d["seen_lines"].append(mark)
+            if mark not in d["seen_lines"]:
+                d["seen_lines"].append(mark)
                 add_link(d, url, note, via, tags, ref)
         for p, h in new_images:
             cid = f"image:{h}"

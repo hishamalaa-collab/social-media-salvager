@@ -174,7 +174,7 @@ function draw(){
   const now=d.queue.find(j=>j.key===chosen)||d.queue[0];
   const mark=now?now.key+now.state+now.problem+now.due:"none";
   if(mark!==shown){shown=mark;                      // leave a half-filled form alone
-    $("decision").replaceChildren(now?decision(now):el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to your inbox."))}
+    $("decision").replaceChildren(now?decision(now):el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to TickTick."))}
   $("queue").replaceChildren(...d.queue.filter(j=>j!==now).map(j=>row(j,
     el("span",{className:"acts"},el("button",{className:"link",onclick:()=>{chosen=j.key;draw();$("qh").scrollIntoView()}},"Decide this one")),j.note)));
   const fill=(id,list,f)=>{$(id+"Box").hidden=!list.length;$(id).replaceChildren(...list.map(f))};

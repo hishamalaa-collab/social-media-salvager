@@ -31,7 +31,7 @@ TOKEN = "https://ticktick.com/oauth/token"
 SCOPE = "tasks:read tasks:write"
 PORT = 8379
 REDIRECT = f"http://localhost:{PORT}/ticktick"
-NEW_LIST = "SMS inbox"
+NEW_LIST = "SMS saves"
 APPS_PAGE = "https://developer.ticktick.com/manage"
 
 STEPS = f"""

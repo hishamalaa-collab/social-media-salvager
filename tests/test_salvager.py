@@ -82,12 +82,6 @@ class Links(unittest.TestCase):
         self.assertEqual(sources.classify("https://nottiktok.com/a"), ("web", "page"))
         self.assertEqual(sources.classify("https://lnkd.in/x"), ("linkedin", "post"))
 
-    def test_inbox_line(self):
-        self.assertEqual(engine.parse_line("- look: https://a.com/b?x=1&y=2. | why | more"),
-                         ("https://a.com/b?x=1&y=2", "why | more"))
-        self.assertIsNone(engine.parse_line("just words"))
-        self.assertIsNone(engine.parse_line("javascript:alert(1)"))
-
     def test_promise(self):
         self.assertTrue(media.promises_a_link("Link in bio!"))
         self.assertTrue(media.promises_a_link("comment AI and I send the link"))
@@ -154,20 +148,15 @@ class Engine(Base):
         self.assertEqual(packet.read_fields(p)["state"], "delivered")
         self.assertEqual(len(engine.waiting(store.read())), 1)
 
-    def test_inbox_is_only_read_and_never_twice(self):
-        text = engine.INBOX_HEADER + "https://youtu.be/abcdefghijk | one\nhttps://youtu.be/abcdefghijk | again\n"
-        self.cfg.inbox.write_text(text, encoding="utf-8")
-        self.run_with(fake())
-        self.run_with(AssertionError("must not capture again"))
-        self.assertEqual(self.cfg.inbox.read_text(encoding="utf-8"), text)
-        self.assertEqual([(j["state"], j["note"]) for j in self.jobs()], [("delivered", "one")])
-
-    def test_inbox_utf16_and_settle(self):
-        self.cfg.inbox.write_text("https://youtu.be/abcdefghijk | ملاحظة\n", encoding="utf-16")
-        engine.take_in(self.cfg, settle=60)
-        self.assertEqual(self.jobs(), [])
+    def test_no_file_for_the_phone_to_write(self):
+        engine.make_folders(self.cfg)
+        self.assertFalse((self.cfg.captures_root / "inbox.md").exists())
+        self.assertFalse((self.cfg.captures_root / "links").exists())
+        (self.cfg.captures_root / "inbox.md").write_text("https://youtu.be/abcdefghijk | one\n", encoding="utf-8")
+        (self.cfg.captures_root / "links").mkdir()
+        (self.cfg.captures_root / "links" / "a.txt").write_text("https://youtu.be/abcdefghijk", encoding="utf-8")
         engine.take_in(self.cfg)
-        self.assertEqual(self.jobs()[0]["note"], "ملاحظة")
+        self.assertEqual(self.jobs(), [])
 
     def test_short_link_to_a_known_post(self):
         self.one()
@@ -378,14 +367,15 @@ class CommandLine(Base):
         return code, out.getvalue() + err.getvalue()
 
     def test_setup_answers_as_options(self):
-        target = self.tmp / "Synced" / "SMS"
+        target = self.tmp / "Folder" / "SMS"
         with mock.patch.object(manage, "set_signin") as signin, mock.patch.object(manage, "stop", return_value=False):
             code, out = self.call("--setup", "--captures", str(target), "--ending", "session", "--media", "none",
                                   "--signin", "no")
         self.assertEqual(code, 0, out)
         cfg = config.load()
         self.assertEqual((Path(cfg["captures_dir"]), cfg["media"], cfg["start_at_signin"]), (target.resolve(), "none", False))
-        self.assertTrue((target / "links").is_dir() and (target / "SESSION-INSTRUCTION.md").is_file())
+        self.assertTrue((target / "drop").is_dir() and (target / "SESSION-INSTRUCTION.md").is_file())
+        self.assertFalse((target / "links").exists() or (target / "inbox.md").exists())
         signin.assert_called_with(False)
         code, out = self.call("--setup", "--media", "everything")
         self.assertEqual(code, 2)
@@ -496,19 +486,15 @@ class PhoneRoutes(Base):
         self.assertEqual((c.files, c.onscreen, c.missing), ([], [], []))
         self.assertIn("transcript", c.got)
 
-    def test_links_folder_is_read_once_and_never_written(self):
-        (self.cfg.links / "2026-12-21 1030.txt").write_text("https://youtu.be/abcdefghijk\nfor the workshop", encoding="utf-8")
-        (self.cfg.links / "two.md").write_text("https://x.com/a/status/1 | one\nhttps://x.com/b/status/2 | two\n", encoding="utf-8")
-        (self.cfg.links / "saved.url").write_text("[InternetShortcut]\nURL=https://example.com/page\n", encoding="utf-8")
-        (self.cfg.links / "nothing.txt").write_text("no link here", encoding="utf-8")
-        before = {p.name: p.read_bytes() for p in self.cfg.links.iterdir()}
-        engine.take_in(self.cfg)
-        engine.take_in(self.cfg)
-        notes = {j["url"]: (j["note"], j["via"]) for j in self.jobs()}
-        self.assertEqual(len(notes), 4)
-        self.assertEqual(notes["https://youtu.be/abcdefghijk"], ("for the workshop", "the links folder"))
-        self.assertEqual(notes["https://x.com/b/status/2"][0], "two")
-        self.assertEqual({p.name: p.read_bytes() for p in self.cfg.links.iterdir()}, before)
+    def test_nothing_user_facing_mentions_the_file_route(self):
+        root = Path(__file__).resolve().parents[1]
+        files = [root / n for n in ("README.md", "CHANGELOG.md", "INSTALL-WITH-CLAUDE.md", "install.ps1", "install.sh")]
+        files += list((root / "docs").glob("*.md")) + list((root / "salvager").rglob("*.py"))
+        files += list((root / "salvager").rglob("*.md")) + list((root / "salvager").rglob("*.html"))
+        for f in files:
+            text = f.read_text(encoding="utf-8")
+            for word in ("inbox", "synced folder", "links folder", "folder that syncs"):
+                self.assertFalse(word in text.lower(), f"{word!r} in {f.relative_to(root)}")
 
     def test_task_captured_then_ticked(self):
         app = FakeApp([connectors.Task("t1", "Look at this https://youtu.be/abcdefghijk", "full: for the team", ["sms"])])

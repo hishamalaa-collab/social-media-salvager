@@ -100,8 +100,7 @@ def setup(defaults: bool = False, answers: dict | None = None):
     if not defaults:
         print("\nSetting up Social Media Salvager. Press Enter to take the answer in brackets.")
         d["captures_dir"] = ask_folder(
-            "Where should your captures land? For sharing from your phone, pick a folder that syncs\n"
-            "(iCloud Drive, Google Drive, OneDrive, Dropbox).", d["captures_dir"])
+            "Where should your captures land?", d["captures_dir"])
         d["ending"] = ask("Who goes through the captures with you?", [
             ("session", "A chat or coding session I open when I want (Claude, ChatGPT, Claude Code, Codex, Antigravity)"),
             ("agent", "My own always-on agent, which watches a folder")], d["ending"])
@@ -112,11 +111,11 @@ def setup(defaults: bool = False, answers: dict | None = None):
             ("frames", "A few stills from each video (recommended)"),
             ("all", "The stills and the whole video file (takes much more space)"),
             ("none", "Text only")], d["media"])
-        d["phone_app"] = ask("How will you send posts from your phone?", [
-            ("ticktick", "Through TickTick: share to a TickTick list (recommended; a five-minute setup)"),
-            ("", "Through files: save a small text file into the links folder (no other app)")],
+        d["phone_app"] = ask("Do you want to send posts from your phone?", [
+            ("ticktick", "Yes, through TickTick: share to a TickTick list (a five-minute setup)"),
+            ("", "Not now: I will paste links on this computer")],
             d.get("phone_app") or "ticktick")
-        d["start_at_signin"] = yes("Start checking your inbox by itself each time you sign in to this computer?",
+        d["start_at_signin"] = yes("Start checking for new posts by itself each time you sign in to this computer?",
                                    d["start_at_signin"] or first)
     Path(d["captures_dir"]).expanduser().mkdir(parents=True, exist_ok=True)
     config.save(cfg)
@@ -134,8 +133,8 @@ def setup(defaults: bool = False, answers: dict | None = None):
 
 
 def connect_phone_app(cfg: config.Config) -> bool:
-    """The guided sign-in for the chosen to-do app. If it does not finish, SMS falls back to the
-    links folder, and the person can try again later."""
+    """The guided sign-in for the chosen to-do app. If it does not finish, links can still be pasted
+    on the computer, and the person can try again later."""
     from . import connectors
     app = connectors.get(cfg["phone_app"])
     try:
@@ -147,7 +146,7 @@ def connect_phone_app(cfg: config.Config) -> bool:
         print(f"\n{app.name} could not be set up just now ({type(e).__name__}).")
     cfg.data["phone_app"] = ""
     config.save(cfg)
-    print(f"For now, SMS reads the links folder. Try {app.name} again later with: {COMMAND} --{app.key}")
+    print(f"For now, paste links into your page on this computer. Try {app.name} again later with: {COMMAND} --{app.key}")
     return False
 
 
@@ -162,7 +161,7 @@ def phone_app(key: str):
     if not key:
         cfg.data["phone_app"] = ""
         config.save(cfg)
-        return print("SMS no longer reads your to-do app. The links folder and inbox.md keep working. "
+        return print("SMS no longer reads your to-do app. You can still paste links into your page. "
                      "Your sign-in stays saved until you uninstall.")
     cfg.data["phone_app"] = key
     if connect_phone_app(cfg):
@@ -241,7 +240,7 @@ def open_page():
     if not start():
         sys.exit(f"The page did not start. Another program may be using port {config.load()['port']}: "
                  f"change port in {config.config_path()}, or run {COMMAND} --diagnose")
-    print(f"Your page: {url}\nIt keeps checking your inbox after you close it. To stop it: {COMMAND} --stop")
+    print(f"Your page: {url}\nIt keeps checking for new posts after you close it. To stop it: {COMMAND} --stop")
     webbrowser.open(url)
 
 
@@ -400,12 +399,12 @@ def _app_line(cfg) -> str:
     from . import connectors
     app = connectors.get(cfg["phone_app"]) if cfg["phone_app"] else None
     problem = store.read().get("app_problem", "")
-    return (app.describe() if app else "none (files only)") + (f"; problem: {scrub(problem)}" if problem else "")
+    return (app.describe() if app else "none (links are pasted on this computer)") + (f"; problem: {scrub(problem)}" if problem else "")
 
 
 # ------------------------------------------------------------------ uninstall
 
-MADE_BY_SMS = ("inbox.md", "links", "history.html", "captures", "drop", "handoff", "AGENT-INSTRUCTION.md", "SESSION-INSTRUCTION.md", "review.md")
+MADE_BY_SMS = ("history.html", "captures", "drop", "handoff", "AGENT-INSTRUCTION.md", "SESSION-INSTRUCTION.md", "review.md")
 
 
 def uninstall(keep: bool | None = None):

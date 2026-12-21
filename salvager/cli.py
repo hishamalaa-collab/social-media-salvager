@@ -9,10 +9,10 @@ from . import COMMAND, VERSION
 HELP = f"""Social Media Salvager {VERSION}
 Capture a saved post, then decide: adopt, park or drop.
 
-  {COMMAND}                       open your page and keep checking the inbox
+  {COMMAND}                       open your page and keep checking for new posts
   {COMMAND} <link> ["note"]       capture one link now (put the link in quotes)
 
-  --run                  check the inbox and drop folder once, now
+  --run                  check TickTick and the drop folder once, now
   --status               what is waiting, in progress or failed
   --review               write review.md: the waiting captures in one file, for a chat that cannot open folders
   --verdict ID adopt "reason" --to "what it becomes and where"
@@ -26,7 +26,7 @@ Capture a saved post, then decide: adopt, park or drop.
   --setup --captures FOLDER --ending session|agent [--handoff FOLDER] --media frames|all|none --signin yes|no
                          the same answers given at once, without questions (for an AI assistant installing SMS)
   --ticktick             send posts from your phone through TickTick (a guided, five-minute setup)
-  --ticktick off         stop reading TickTick; the links folder and inbox.md keep working
+  --ticktick off         stop reading TickTick; you can still paste links on your page
   --start, --stop        start or stop checking in the background
   --speech-model medium  better transcripts of Arabic dialect (1.5 GB download); small to go back
   --update               get the newest yt-dlp (do this first when a site stops working)

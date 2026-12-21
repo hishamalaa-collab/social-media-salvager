@@ -14,7 +14,7 @@ MAC = sys.platform == "darwin"
 
 
 def app_dir() -> Path:
-    """Settings, tools, the speech model and the queue. Never in a synced folder."""
+    """Settings, tools, the speech model and the queue. Never in the captures folder."""
     if os.environ.get("SMS_HOME"):
         return Path(os.environ["SMS_HOME"])
     if WINDOWS:
@@ -29,7 +29,7 @@ DEFAULTS: dict = {
     "ending": "session",            # session | agent
     "handoff_dir": "",              # agent ending only; empty = <captures_dir>/handoff
     "media": "frames",              # none | frames | all
-    "phone_app": "",                # "" (files only) | ticktick
+    "phone_app": "",                # "" (none: links are pasted on the computer) | ticktick
     "start_at_signin": False,
     "port": 8377,
     "check_every_seconds": 120,
@@ -61,14 +61,6 @@ class Config:
     @property
     def media(self) -> Path:
         return self.packets / "_media"
-
-    @property
-    def inbox(self) -> Path:
-        return self.captures_root / "inbox.md"
-
-    @property
-    def links(self) -> Path:
-        return self.captures_root / "links"
 
     @property
     def drop(self) -> Path:
@@ -109,11 +101,11 @@ def _toml(v) -> str:
 
 
 COMMENTS = {
-    "captures_dir": "Where your inbox, drop folder and captures live. A synced folder works well.",
+    "captures_dir": "Where your captures and the drop folder for screenshots live.",
     "ending": '"session" = you decide in a chat or coding session. "agent" = your always-on agent picks captures up.',
     "handoff_dir": "Agent ending only: the folder your agent watches. Empty = the handoff folder beside your captures.",
     "media": '"none", "frames" (a few stills) or "all" (the video file too).',
-    "phone_app": '"ticktick", or "" for files only. Change it with: social-media-salvager --ticktick',
+    "phone_app": '"ticktick", or "" for no phone route. Change it with: social-media-salvager --ticktick',
     "start_at_signin": "Change this with: social-media-salvager --setup",
     "tiktok_comments": "Off by default. See the README before you turn it on.",
     "model": '"small", or "medium": better with Arabic dialect, 1.5 GB more. Change it with: social-media-salvager --speech-model medium',

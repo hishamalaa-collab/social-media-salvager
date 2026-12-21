@@ -5,7 +5,7 @@
 First release.
 
 - Captures videos (TikTok, YouTube, Instagram, Facebook, X), web pages, public LinkedIn posts and screenshots into one packet format, `sms/1`.
-- From the phone: TickTick by default (each person signs in with their own account; SMS ticks the task when the capture is in), or a `links` folder of small files that SMS only reads, so a sync never clashes. Also takes links from `inbox.md`, the command line and the page, and images from a drop folder.
+- From the phone: TickTick, the only phone route (each person signs in with their own account; SMS ticks the task when the capture is in). On the computer: links from the page or the command line, and screenshots from a drop folder. There is no file for the phone to write, so nothing can clash in a sync.
 - Three capture depths: brief, standard (default) and full.
 - `history.html` in the captures folder: every capture and its verdict, newest first, with a search box.
 - `INSTALL-WITH-CLAUDE.md`: an AI assistant can run the install, showing the same list and waiting for your yes.

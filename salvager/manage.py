@@ -171,6 +171,8 @@ def phone_app(key: str):
             d["app_problem"] = ""
         print(f"\nDone. SMS checks {connectors.CONNECTORS[key]} every {cfg['check_every_seconds'] // 60} minutes"
               " while it runs.")
+    else:
+        sys.exit(1)
 
 
 def background_cmd() -> list[str]:

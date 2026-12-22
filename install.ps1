@@ -8,8 +8,9 @@
 # -Fresh           do not reuse tools found on this computer; fetch SMS's own copies
 # -Plan            show what would be downloaded and the space it takes, then stop; changes nothing
 # -Yes             take every default without asking (for tests, or after a yes given to an AI assistant)
+# -NoSetup         install only; the assistant asks the setup questions afterwards and starts SMS itself
 
-param([string]$Model = "", [switch]$Fresh, [switch]$Yes, [switch]$Plan)
+param([string]$Model = "", [switch]$Fresh, [switch]$Yes, [switch]$Plan, [switch]$NoSetup)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -340,7 +341,20 @@ $size = (Get-ChildItem -LiteralPath $App -Recurse -File -Force | Measure-Object 
 Write-Host ""
 Write-Host ("Installed in {0:N0} min {1:N0} s. Space used: {2:N0} MB." -f [math]::Floor($clock.Elapsed.TotalMinutes), $clock.Elapsed.Seconds, $size)
 
+$full = Join-Path $bin "social-media-salvager.exe"
+if ($NoSetup) {
+    Write-Host ""
+    Write-Host "Installed. The setup questions come next. Until a new terminal is open, the command is:"
+    Write-Host "  & `"$full`""
+    exit 0
+}
 if ($Yes) { & $Cli --setup --defaults } else { & $Cli --setup }
 if ($LASTEXITCODE) { Stop-Install "the setup questions did not finish. Run: social-media-salvager --setup" }
+
+# Start SMS and open its page, so a post shared from the phone is picked up from now on
 Write-Host ""
-Write-Host "Open a new terminal, then type: $sms"
+& $Cli
+if ($LASTEXITCODE) { Write-Host "SMS did not start. Run: social-media-salvager --diagnose" -ForegroundColor Yellow }
+Write-Host ""
+Write-Host "In a new terminal, type: $sms"
+Write-Host "In this one, until you open a new one: & `"$full`""

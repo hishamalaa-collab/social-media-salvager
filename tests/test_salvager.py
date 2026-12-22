@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import re
 import sys
 import tempfile
 import threading
@@ -495,6 +496,22 @@ class PhoneRoutes(Base):
             text = f.read_text(encoding="utf-8")
             for word in ("inbox", "synced folder", "links folder", "folder that syncs"):
                 self.assertFalse(word in text.lower(), f"{word!r} in {f.relative_to(root)}")
+
+    def test_the_install_guide_ends_in_a_verdict_and_never_relies_on_path(self):
+        root = Path(__file__).resolve().parents[1]
+        guide = (root / "INSTALL-WITH-CLAUDE.md").read_text(encoding="utf-8")
+        for pointer in ("CLAUDE.md", "AGENTS.md"):                     # the signposts at the repository root
+            self.assertIn("INSTALL-WITH-CLAUDE.md", (root / pointer).read_text(encoding="utf-8"))
+        self.assertIn("install.ps1 -Yes -NoSetup", guide)                # no default folder before the answers
+        self.assertIn("--verdict <ID> park", guide)
+        self.assertIn("Never write the agent's acknowledgment", guide)
+        self.assertNotIn("%LOCALAPPDATA%", guide)                       # PowerShell does not expand it in quotes
+        blocks = re.findall(r"```\n(.*?)```", guide, re.S)
+        bare = [b for b in blocks if re.search(r"(^|[ '])social-media-salvager ", b)]
+        self.assertEqual(bare, [], "a command the old terminal cannot find")
+        ps = (root / "install.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$NoSetup", ps)
+        self.assertLess(ps.index("--setup --defaults"), ps.index("& $Cli\n"))   # the page opens after setup
 
     def test_task_captured_then_ticked(self):
         app = FakeApp([connectors.Task("t1", "Look at this https://youtu.be/abcdefghijk", "full: for the team", ["sms"])])

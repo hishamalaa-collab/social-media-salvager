@@ -12,7 +12,16 @@ It works with TikTok, YouTube, Instagram, Facebook, X, public LinkedIn posts, we
 
 ## Install
 
-You need Windows 11 on an Intel or AMD processor, and an internet connection. You do not need administrator rights.
+You need Windows 11 on an Intel or AMD processor, and an internet connection. You do not need administrator rights. With nothing there yet, it is about 770 MB to download and 1.3 GB on disk, and about 20 minutes.
+
+### With Claude Code (or another coding agent)
+
+1. On this page, choose **Code**, then **Download ZIP**, and unzip it.
+2. Open Claude Code, Codex or another coding agent in the unzipped folder and say `install SMS`.
+
+It follows [INSTALL-WITH-CLAUDE.md](INSTALL-WITH-CLAUDE.md): it checks what you already have, shows you every part with its download size and space on disk, and waits for your yes. Then it asks the setup questions, starts SMS, does a first capture with you, and goes through it with you until you give your first verdict. A Claude chat on its own cannot open a folder: without a coding agent, install by hand.
+
+### By hand, with PowerShell
 
 1. On this page, choose **Code**, then **Download ZIP**, and unzip it.
 2. Open the unzipped folder, right-click an empty spot and choose **Open in Terminal**.
@@ -22,13 +31,11 @@ You need Windows 11 on an Intel or AMD processor, and an internet connection. Yo
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". With nothing there yet, it is about 770 MB to download and 1.3 GB on disk. Then you answer yes or no.
+Before anything downloads, you see every part with its download size and its space on disk. Tools you already have are marked "found, skipping". Then you answer yes or no.
 
-After that come a few questions: where your captures land, who goes through them with you, whether you want to send posts from your phone (through TickTick), what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion.
+After that come a few questions: where your captures land, who goes through them with you, whether you want to send posts from your phone (through TickTick), what to keep, and whether SMS starts when you sign in. Press Enter to accept a suggestion. At the end, SMS starts and its page opens.
 
 **Already have the speech model?** SMS uses faster-whisper `small` and finds it in the usual Hugging Face folder. If yours is somewhere else, add `-Model "C:\path\to\it"` to the install command.
-
-**Rather have your AI assistant do it?** Open Claude Code, Codex or another coding agent in the unzipped folder and say `install SMS`. It follows [INSTALL-WITH-CLAUDE.md](INSTALL-WITH-CLAUDE.md): it checks what you already have, shows you the same download and space list, waits for your yes, runs the setup with you, and does a first capture together.
 
 **Mac:** `bash install.sh` is written for Apple silicon but has not been tested yet. **Linux:** there is no installer.
 

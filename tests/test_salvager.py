@@ -545,6 +545,39 @@ class PhoneRoutes(Base):
         self.run_with(fake())
         self.assertEqual((store.read()["app_problem"], app.done), ("", ["t1"]))
 
+    def test_rejected_sign_in_is_named_and_waiting_tasks_survive_the_reconnect(self):
+        """The real TickTick connector against a stand-in server that first refuses the saved sign-in."""
+        import urllib.error
+        from salvager.connectors import ticktick
+        tt = ticktick.TickTick()
+        tt._save({"access_token": "old", "list_id": "L1", "client_id": "c", "client_secret": "s"})
+        server_side = {"accepts": False, "done": []}
+        task = {"id": "t1", "title": "", "content": "https://youtu.be/abcdefghijk why: for the team", "status": 0}
+
+        def urlopen(req, timeout=30):
+            if not server_side["accepts"]:
+                raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO(b""))
+            if req.get_method() == "POST":
+                server_side["done"].append(req.full_url.rsplit("/", 2)[-2])
+                return io.BytesIO(b"")
+            open_ = [] if "t1" in server_side["done"] else [task]
+            return io.BytesIO(json.dumps({"tasks": open_}).encode())
+
+        self.cfg.data["phone_app"] = "ticktick"
+        config.save(self.cfg)
+        with mock.patch.object(ticktick.urllib.request, "urlopen", urlopen):
+            self.run_with(fake())
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli.print_status(self.cfg)
+            self.assertIn("Phone app: TickTick no longer accepts the sign-in. Run:", out.getvalue())
+            self.assertEqual((self.jobs(), server_side["done"]), ([], []))      # nothing taken, nothing ticked
+            server_side["accepts"] = True                                     # signed in again
+            self.run_with(fake())
+        j = self.jobs()[0]
+        self.assertEqual((j["state"], j["via"], server_side["done"]), ("delivered", "TickTick", ["t1"]))
+        self.assertEqual(store.read()["app_problem"], "")
+
     def test_ticktick_never_ships_keys(self):
         src = (Path(__file__).resolve().parents[1] / "salvager" / "connectors" / "ticktick.py").read_text(encoding="utf-8")
         self.assertNotRegex(src, r"client_id\s*=\s*['\"]\w{6,}")

@@ -74,15 +74,36 @@ def stills(text: str) -> list[str]:
     return [rel for rel in (_still(m.group(1)) for m in found if m) if rel]
 
 
-def body_html(body: str, served: str = "") -> str:
+def _plain(lines: list[str]) -> str:
+    """A web page's text without its markdown marks, escaped. Links become their words (every link
+    is listed further down); headings are bold; code is left as it was written."""
+    out, code = [], False
+    for x in lines:
+        if x.strip().startswith("```"):
+            code = not code
+            continue
+        if code:
+            out.append(_e(x))
+            continue
+        x = re.sub(r"!\[[^\]]*\]\([^)\s]*(?:\s[^)]*)?\)", "", x)
+        x = re.sub(r"\[([^\]]+)\]\([^)\s]+(?:\s[^)]*)?\)", r"\1", x)
+        x = re.sub(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1", r"\2", x)
+        x = re.sub(r"(?<![\w*])\*(?=[^\s*])([^*]+)(?<=\S)\*(?![\w*])", r"\1", x)
+        x = re.sub(r"`([^`]+)`", r"\1", re.sub(r"^\s*>\s?", "", x))
+        m = re.match(r"#{1,6}\s+(.*)", x)
+        out.append(f"<b>{_e(m.group(1))}</b>" if m else _e(x))
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+
+
+def body_html(body: str, served: str = "", markdown: bool = False) -> str:
     """The packet's text below its fields, as HTML. Lines that start with > came from the internet:
     they are joined into a block and shown as text only. served: the address on the local page that
-    the stills hang under; empty for the file in the captures folder."""
+    the stills hang under; empty for the file in the captures folder. markdown: the text is a web page's."""
     out, quote, stills, n = [], [], [], 0
 
     def flush():
         if quote:
-            out.append('<div class="q" dir="auto">' + _e("\n".join(quote)) + "</div>")
+            out.append('<div class="q" dir="auto">' + (_plain(quote) if markdown else _e("\n".join(quote))) + "</div>")
             quote.clear()
         if stills:
             out.append('<div class="stills">' + "".join(stills) + "</div>")
@@ -155,7 +176,7 @@ def render(text: str, served: str = "") -> str:
 <title>{_e(title or 'Capture')}</title>{look.icon()}<style>{look.fonts()}{STYLE}</style></head><body>
 <header><div class="top">{look.mark()}<h1 dir="auto">{_e(title or 'Capture')}</h1></div><p>{meta}{' · ' if meta else ''}{original}</p></header>
 <main>
-{body_html(body, served)}
+{body_html(body, served, f.get("kind") in ("page", "post"))}
 <footer>Captured with Social Media Salvager. This page reads nothing from the internet; the links open the original post.
 <a href="{'/' if served else '../../history.html'}">All captures</a>. {look.MADE_BY}</footer>
 </main></body></html>

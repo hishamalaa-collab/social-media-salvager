@@ -170,12 +170,12 @@ def _main(args: list[str]):
         from . import server
         if server.running():
             if _wake(server):
-                print("In the queue; the page shows it going through. Check with --status.")
+                print("In progress. It shows up on your page when it is done.")
             return
         print("Capturing. A video takes about as long as it plays, sometimes less.")
         results: list[str] = []
         if not engine.run_once(cfg, say=print, results=results):
-            print("In the queue; the run already going will take it.")
+            print("In progress. The run already going will take it.")
             return
         return print("\n".join(engine.summary(results)))
     if cmd == "":
@@ -237,7 +237,7 @@ def _main(args: list[str]):
             return print("Taken off the list.")
         results: list[str] = []
         if not engine.run_once(cfg, say=print, results=results):
-            return print("In the queue; the run already going will take it.")
+            return print("In progress. The run already going will take it.")
         print("\n".join(engine.summary(results)))
 
 

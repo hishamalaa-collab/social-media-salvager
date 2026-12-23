@@ -931,6 +931,18 @@ class FirstRun(Page):
         self.assertNotIn("lines that start with", page)
         self.assertIn("lines that start with >", p.read_text(encoding="utf-8"))      # the AI's wording stays
 
+    def test_a_web_page_reads_without_its_marks_and_stays_escaped(self):
+        text = ("#### A heading <b>\nIt went *incredibly* **well**: see [the tool](https://a.example/x) and `code`.\n"
+                "![pic](https://a.example/p.png)\n[<script>alert(1)</script>](javascript:alert(1))\n"
+                "```\na = [1](2) * 3 * 4 # <i>\n```\n2 * 3 * 4 and snake_case_name")
+        _, p = self.one(kind="page", source="web", text=text)
+        page = readable.path_for(self.cfg, p.name).read_text(encoding="utf-8")
+        for want in ("<b>A heading &lt;b&gt;</b>", "It went incredibly well: see the tool and code.",
+                     "&lt;script&gt;alert(1)&lt;/script&gt;", "a = [1](2) * 3 * 4 # &lt;i&gt;", "2 * 3 * 4 and snake_case_name"):
+            self.assertIn(want, page)
+        self.assertNotRegex(page, r"<script|####|javascript:|a\.example|```")
+        self.assertIn("> #### A heading", p.read_text(encoding="utf-8"))          # the capture file is untouched
+
     def test_older_reading_pages_are_rewritten_once(self):
         _, p = self.one()
         out = readable.path_for(self.cfg, p.name)

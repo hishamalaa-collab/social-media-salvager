@@ -24,9 +24,12 @@ def app_dir() -> Path:
     return Path.home() / ".local" / "share" / "social-media-salvager"
 
 
+USES = ("read", "ai", "agent")
+
 DEFAULTS: dict = {
     "captures_dir": str(Path.home() / "Social Media Salvager"),
-    "ending": "session",            # session | agent
+    "use": "ai",                    # read | ai | agent: only what the page shows first
+    "ending": "session",            # session | agent (an older hand-off; no question asks for it)
     "handoff_dir": "",              # agent ending only; empty = <captures_dir>/handoff
     "media": "frames",              # none | frames | all
     "phone_app": "",                # "" (none: links are pasted on the computer) | ticktick
@@ -49,6 +52,10 @@ class Config:
 
     def __getitem__(self, key):
         return self.data[key]
+
+    @property
+    def use(self) -> str:
+        return self["use"] if self["use"] in USES else "ai"
 
     @property
     def captures_root(self) -> Path:
@@ -102,8 +109,7 @@ def _toml(v) -> str:
 
 COMMENTS = {
     "captures_dir": "Where your captures and the drop folder for screenshots live.",
-    "ending": '"session" = you decide in a chat or coding session. "agent" = your always-on agent picks captures up.',
-    "handoff_dir": "Agent ending only: the folder your agent watches. Empty = the handoff folder beside your captures.",
+    "use": 'What your page shows first: "read", "ai" or "agent". All three always work.',
     "media": '"none", "frames" (a few stills) or "all" (the video file too).',
     "phone_app": '"ticktick", or "" for no phone route. Change it with: social-media-salvager --ticktick',
     "start_at_signin": "Change this with: social-media-salvager --setup",
@@ -113,11 +119,16 @@ COMMENTS = {
 }
 
 
+ONLY_IF_SET = ("ending", "handoff_dir")
+
+
 def save(cfg: Config) -> Path:
     p = config_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     lines, tables = ["# Social Media Salvager settings", ""], []
     for k, v in cfg.data.items():
+        if k in ONLY_IF_SET and v == DEFAULTS[k]:
+            continue
         if isinstance(v, dict):
             tables.append((k, v))
             continue
@@ -207,6 +218,15 @@ def find_model(cfg: Config | None = None) -> Path | None:
         if is_model(snap):
             return snap
     return None
+
+
+def copy_text(text: str) -> bool:
+    """Put text on the clipboard. False when that did not work."""
+    cmd = [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "clip.exe")] if WINDOWS else ["pbcopy"]
+    try:
+        return subprocess.run(cmd, input=text.encode("ascii"), capture_output=True, timeout=10).returncode == 0
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
 
 
 def run_tool(cmd: list, **kw) -> subprocess.CompletedProcess:

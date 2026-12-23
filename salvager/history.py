@@ -1,4 +1,4 @@
-"""history.html: one self-contained page in the captures folder, the full record of every item,
+"""history.html: one self-contained page in the captures folder, the full record of every capture,
 newest first: what it is, why it was shared, where it stands, the decision and what was made.
 Plain HTML that reads with scripts off (a phone's file preview); a small script adds the search
 box where scripts run. No server, no outside requests. Everything that came from the internet,
@@ -10,7 +10,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
-from . import VERSION, packet, store
+from . import VERSION, look, packet, store
 from .config import Config
 from .packet import one_line, uk_date
 
@@ -22,7 +22,10 @@ body{margin:0;background:var(--porc);color:var(--ink);
 font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",Roboto,Arial,sans-serif}
 header{background:var(--ox);color:var(--bone);padding:20px 20px 18px}
 header h1{margin:0;font:700 26px/1.1 Kufam,"Arial Narrow",Arial,sans-serif}
+.top{display:flex;align-items:center;gap:12px}
+.mark{display:block;flex:none}
 header p{margin:6px 0 0;color:#CDBAB0;font-size:14px}
+footer a{color:var(--garnet)}
 main{max-width:760px;margin:0 auto;padding:16px 16px 40px}
 label{display:block;font-weight:600;font-size:14px;margin:4px 0 6px}
 input{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--rule);border-radius:0;background:#fff;color:var(--ink)}
@@ -117,7 +120,7 @@ def render(d: dict, cfg: Config | None = None) -> str:
                   or j["times"].get("ready") or "", reverse=True)
     for j in jobs:
         url = _safe_url(j.get("url") or "")
-        name = j.get("title") or j.get("url") or ""
+        name = packet.shown(j.get("title") or "") or j.get("url") or ""
         title = f'<a href="{html.escape(url, quote=True)}" rel="noopener noreferrer">{_e(name)}</a>' if url else _e(name)
         when = j["times"].get("captured") or j["times"].get("delivered") or j["times"].get("ready") or ""
         src = {"tiktok": "TikTok", "youtube": "YouTube", "instagram": "Instagram", "facebook": "Facebook", "x": "X",
@@ -140,14 +143,14 @@ def render(d: dict, cfg: Config | None = None) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:">
 <meta name="referrer" content="no-referrer">
-<title>SMS history</title><style>{STYLE}</style></head><body>
-<header><h1>Your captures</h1><p>{n} {'item' if n == 1 else 'items'}, newest first. {waiting} waiting to be decided. Social Media Salvager rewrites this page after every capture, failure and decision.</p></header>
+<title>SMS history</title>{look.icon()}<style>{look.fonts()}{STYLE}</style></head><body>
+<header><div class="top">{look.mark()}<h1>Your captures</h1></div><p>{n} {'capture' if n == 1 else 'captures'}, newest first. {waiting} waiting to be decided. Social Media Salvager rewrites this page after every capture, failure and decision.</p></header>
 <main><div id="find" hidden><label for="q">Search</label><input id="q" type="search" autocomplete="off" placeholder="A word from a title, a creator or a decision"></div>
 <p class="empty" id="none" hidden>Nothing matches.</p>
 {body}
-<footer>Social Media Salvager {VERSION}. This page reads nothing from the internet; the links open the original posts.</footer></main>
+<footer>Social Media Salvager {VERSION}. This page reads nothing from the internet; the links open the original posts. {look.MADE_BY}</footer></main>
 <script>{SCRIPT}</script></body></html>
 """
 

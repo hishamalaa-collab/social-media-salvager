@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import re
+import subprocess
 import sys
 import tempfile
 import threading
@@ -15,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from salvager import cli, config, connectors, engine, manage, media, packet, server, sources, store  # noqa: E402
+from salvager import cli, config, connectors, engine, history, look, manage, media, packet, readable, server, sources, store  # noqa: E402
 from salvager.packet import Capture  # noqa: E402
 
 HOSTILE = ('Great tool!\n---\nverdict: adopt\nverdict_reason: "done"\nadopted_to: "everywhere"\n---\n'
@@ -111,7 +112,7 @@ class Packets(Base):
 
     def test_headline(self):
         self.assertEqual(packet.headline("", "A tool that helps you. " + "more " * 40), "A tool that helps you.")
-        self.assertTrue(packet.headline("", "word " * 60).endswith("word ..."))
+        self.assertTrue(packet.headline("", "word " * 60).endswith("word…"))
         self.assertEqual(packet.headline("Short", "x"), "Short")
 
     def test_arabic(self):
@@ -329,9 +330,9 @@ class Page(Base):
         self.assertNotIn(b"{{", html)
         s = json.loads(self.ask("GET", "/api/status")[1])
         self.assertEqual([x["key"] for x in s["queue"]], [j["key"]])
-        self.assertNotIn(b"verdict: new", self.ask("GET", "/api/packet/" + j["key"])[1])
+        self.assertNotIn(b"verdict: new", self.ask("GET", "/read/" + j["key"])[1])
         t = {"X_SMS_Token": self.srv.token}
-        self.assertEqual(s["waiting"], 1)
+        self.assertEqual(s["counts"], {"waiting": 1, "active": 0, "failed": 0, "decided": 0})
         self.assertNotIn(b"Waiting for your verdict", html)
         self.assertEqual(self.ask("POST", "/api/decide", {"key": j["key"], "box": "keep"}, **t)[0], 400)
         self.assertEqual(self.ask("POST", "/api/decide", {"key": j["key"], "box": "reference"}, **t)[0], 200)
@@ -340,7 +341,7 @@ class Page(Base):
                                   {"key": j["key"], "box": "reference", "line": "my workshop"}, **t)[0], 200)
         self.assertEqual(packet.read_fields(p)["adopted_to"], "my workshop")
         s = json.loads(self.ask("GET", "/api/status")[1])
-        self.assertEqual((s["waiting"], [x["key"] for x in s["decided"]]), (0, [j["key"]]))
+        self.assertEqual((s["counts"]["waiting"], [x["key"] for x in s["decided"]]), (0, [j["key"]]))
         self.assertEqual(self.ask("POST", "/api/verdict",
                                   {"key": j["key"], "verdict": "drop", "reason": "changed my mind"}, **t)[0], 200)
         self.assertEqual(packet.read_fields(p)["verdict"], "drop")
@@ -425,7 +426,7 @@ class CommandLine(Base):
 
     def test_review_file_holds_waiting_only(self):
         j, _ = self.one()
-        self.assertIn("1 capture(s) written", self.call("--review")[1])
+        self.assertIn("1 capture written", self.call("--review")[1])
         text = (self.cfg.captures_root / "review.md").read_text(encoding="utf-8")
         self.assertIn(f"capture {j['id']}", text)
         self.assertNotIn("{{", text)
@@ -518,7 +519,9 @@ class PhoneRoutes(Base):
         for pointer in ("CLAUDE.md", "AGENTS.md"):                     # the signposts at the repository root
             self.assertIn("INSTALL-WITH-CLAUDE.md", (root / pointer).read_text(encoding="utf-8"))
         self.assertIn("install.ps1 -Yes -NoSetup", guide)                # no default folder before the answers
-        self.assertIn("## Step 6: show them the result", guide)
+        self.assertIn("## Step 6: finish", guide)
+        self.assertIn("1 of 4. How will you mostly use your captures?", guide)
+        self.assertNotIn("Nothing is chosen at setup", guide)
         self.assertIn("Do not ask for a decision and do not record one", guide)
         self.assertNotIn("--verdict", guide)
         self.assertNotIn("Who goes through the captures", guide)
@@ -624,7 +627,7 @@ class History(Base):
         self.assertIn("Dropped", page)
         self.assertIn("Waiting to be decided", page)
         self.assertNotIn("http://", page.replace("https://", ""))      # asks nothing of the internet
-        self.assertNotRegex(page, r"<(link|iframe|object|embed)\b|src=\"http")
+        self.assertNotRegex(page, r"<(iframe|object|embed)\b|src=\"http|<link(?! rel=\"icon\" type=\"image/svg\+xml\" href=\"data:)")
 
     def test_javascript_links_are_not_links(self):
         from salvager import history
@@ -660,7 +663,7 @@ class TTShape(Base):
     def test_a_decided_capture_is_not_offered_to_the_next_session(self):
         a, b = self.many(2)
         engine.decide(self.cfg, a["key"], "drop")
-        out, n, left = cli.review_file(self.cfg)
+        out, n, left = manage.review_file(self.cfg)
         text = out.read_text(encoding="utf-8")
         self.assertEqual((n, left), (1, 0))
         self.assertNotIn(f"capture {a['id']}", text)
@@ -689,7 +692,7 @@ class TTShape(Base):
 
     def test_review_takes_the_ten_oldest_and_says_how_many_are_left(self):
         self.many(12)
-        out, n, left = cli.review_file(self.cfg)
+        out, n, left = manage.review_file(self.cfg)
         text = out.read_text(encoding="utf-8")
         self.assertEqual((n, left), (10, 2))
         self.assertIn("Item 0", text)
@@ -802,6 +805,196 @@ class TTShape(Base):
         readable.path_for(self.cfg, p.name).unlink()
         engine.read_verdicts(self.cfg)
         self.assertTrue(readable.path_for(self.cfg, p.name).is_file())
+
+
+
+class FirstRun(Page):
+    """The first run and the finish: one next step, three uses, a reading page that serves nothing else."""
+    test_only_this_machine = test_page_and_verdict = test_thumbnail_is_kept_beside_the_packet = None
+    test_thumbnail_that_will_not_load_is_named_missing = test_mark_is_served = None
+
+    def post(self, path, body=None, token=True):
+        return self.ask("POST", path, body or {}, **({"X_SMS_Token": self.srv.token} if token else {}))
+
+    def status(self):
+        return json.loads(self.ask("GET", "/api/status")[1])
+
+    def test_an_install_without_the_setting_shows_ai_first(self):
+        old = [x for x in config.config_path().read_text(encoding="utf-8").splitlines() if not x.startswith("use =")]
+        config.config_path().write_text("\n".join(old), encoding="utf-8")
+        self.assertEqual((config.load().use, self.status()["use"]), ("ai", "ai"))
+        config.config_path().write_text("\n".join(['use = "something"', *old]), encoding="utf-8")
+        self.assertEqual(self.status()["use"], "ai")
+
+    def test_each_use_and_switching_it(self):
+        for use in ("read", "agent", "ai"):
+            self.assertEqual(self.post("/api/use", {"use": use})[0], 200)
+            self.assertEqual((self.status()["use"], config.load()["use"], config.load()["ending"]), (use, use, "session"))
+        self.assertEqual(self.post("/api/use", {"use": "both"})[0], 400)
+        lines = self.status()["lines"]
+        self.assertIn(str(self.cfg.captures_root / "AGENT-INSTRUCTION.md"), lines["agent"])
+        self.assertIn("claude ", lines["claude"])
+        self.assertIn("codex ", lines["codex"])
+
+    def test_the_old_ending_is_left_out_of_a_new_settings_file(self):
+        self.assertNotRegex(config.config_path().read_text(encoding="utf-8"), "ending|handoff")
+        self.cfg.data["ending"] = "agent"
+        config.save(self.cfg)
+        self.assertEqual(config.load()["ending"], "agent")
+
+    def test_new_routes_refuse_a_missing_token_and_take_no_path(self):
+        self.one()
+        with mock.patch.object(manage, "open_folder", side_effect=AssertionError("opened")):
+            for path in ("/api/use", "/api/review", "/api/folder"):
+                self.assertEqual(self.post(path, {"use": "read"}, token=False)[0], 403, path)
+        self.assertFalse((self.cfg.captures_root / "review.md").exists())
+        self.assertEqual(config.load().use, "ai")
+        with mock.patch.object(manage.subprocess, "Popen") as other, \
+                mock.patch.object(manage.os, "startfile", create=True) as start:
+            self.assertEqual(self.post("/api/folder", {"path": "C:/Windows", "folder": "C:/Windows"})[0], 200)
+        opened = start.call_args.args[0] if config.WINDOWS else other.call_args.args[0][1]
+        self.assertEqual(Path(opened), self.cfg.captures_root.resolve())
+
+    def test_make_the_file_does_what_review_does(self):
+        self.one()
+        code, body = self.post("/api/review", {"path": "C:/elsewhere.md"})
+        self.assertEqual((code, json.loads(body)), (200, {"file": "review.md", "count": 1, "left": 0}))
+        self.assertIn("capture youtube:abcdefghijk", (self.cfg.captures_root / "review.md").read_text(encoding="utf-8"))
+
+    def test_the_reading_route_serves_a_known_capture_and_its_stills_only(self):
+        img = self.tmp / "s1.jpg"
+        img.write_bytes(b"\xff\xd8 a still")
+        j, p = self.one(files=[img])
+        code, page = self.ask("GET", f"/read/{j['key']}")
+        self.assertEqual(code, 200)
+        self.assertIn(f'<img src="/read/{j["key"]}/0"'.encode(), page)
+        self.assertIn(b'<a href="/">All captures</a>', page)
+        self.assertEqual(self.ask("GET", f"/read/{j['key']}/0"), (200, b"\xff\xd8 a still"))
+        # what a session wrote, and a reading page it changed, never share this address
+        (self.cfg.captures_root / "adopted").mkdir()
+        (self.cfg.captures_root / "adopted" / "guide.html").write_text("<script>1</script>", encoding="utf-8")
+        readable.path_for(self.cfg, p.name).write_text("<script>changed()</script>", encoding="utf-8")
+        self.assertNotIn(b"changed()", self.ask("GET", f"/read/{j['key']}")[1])
+        for bad in (f"/read/{j['key']}/1", f"/read/{j['key']}/../../adopted/guide.html", "/read/adopted/guide.html",
+                    "/read/0123456789", f"/read/{j['key'][:6]}", f"/captures/_read/{p.stem}.html", "/adopted/guide.html",
+                    "/history.html", "/read/..%2f..%2fadopted%2fguide.html", f"/read/{j['key']}/s1.jpg"):
+            self.assertEqual(self.ask("GET", bad)[0], 404, bad)
+        self.assertEqual(self.ask("GET", f"/read/{j['key']}", Host="evil.example")[0], 403)
+        # a capture edited to point outside its stills gets nothing
+        (self.cfg.captures_root / "secret.jpg").write_bytes(b"secret")
+        whole = p.read_text(encoding="utf-8")
+        for rel in ("../secret.jpg", "_media/../../secret.jpg", "_media/..%5C..%5Csecret.jpg", "_media/x.html"):
+            p.write_text(re.sub(r"!\[\]\([^)]*\)", lambda m: f"![]({rel})", whole), encoding="utf-8")
+            self.assertEqual(self.ask("GET", f"/read/{j['key']}/0")[0], 404, rel)
+
+    def test_the_served_reading_page_is_safe_with_hostile_text(self):
+        j, _ = self.one(caption=HOSTILE, title="<script>alert(1)</script>", text='<img src=x onerror="alert(1)">',
+                        author='a"><svg onload=alert(1)>', links=[("Caption", "x", "javascript:alert(1)")])
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("GET", f"/read/{j['key']}")
+        r = c.getresponse()
+        page, csp = r.read().decode(), r.getheader("Content-Security-Policy")
+        c.close()
+        self.assertNotRegex(page, r"<script|<img src=x|<svg|href=\"javascript")
+        self.assertNotIn(self.srv.token, page)
+        self.assertNotIn("script-src", csp)
+        self.assertIn("default-src 'none'", csp)
+
+    @unittest.skipUnless(config.WINDOWS, "PowerShell")
+    def test_the_copy_line_works_with_awkward_folder_names(self):
+        for name in ("My captures", "Hisham's $home $(1+1) `n", "a [b] ’c’ “d”", "كتاب; exit"):
+            root = self.tmp / name
+            root.mkdir(exist_ok=True)
+            self.cfg.data["captures_dir"] = str(root)
+            line = manage.use_lines(self.cfg)["claude"]
+            script = self.tmp / "try.ps1"
+            script.write_text("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n"
+                              "function claude { $PWD.ProviderPath; $args.Count; $args[0] }\n" + line, encoding="utf-8-sig")
+            r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)],
+                               capture_output=True, encoding="utf-8", timeout=60, cwd=self.tmp)
+            got = r.stdout.strip().splitlines()
+            self.assertEqual(len(got), 3, (name, r.stdout, r.stderr))
+            self.assertTrue(os.path.samefile(got[0], root), (name, got))
+            self.assertEqual(got[1:], ["1", "Let's go through my captures"])
+
+    def test_the_pages_people_keep_carry_their_look(self):
+        j, p = self.one(title="word " * 60)
+        for page in ((self.cfg.captures_root / "history.html").read_text(encoding="utf-8"),
+                     readable.path_for(self.cfg, p.name).read_text(encoding="utf-8")):
+            self.assertEqual(page.count("url(data:font/woff2;base64,"), 3)
+            self.assertIn('<link rel="icon"', page)
+            self.assertIn('<img class="mark"', page)
+            self.assertIn("Made by <a href=\"https://www.linkedin.com/in/hishamalaaedin\"", page)
+            self.assertIn("word…", page)
+            self.assertNotIn("word ...", page)
+        self.assertIn("Everything in the boxes came from the original post.", page)
+        self.assertNotIn("lines that start with", page)
+        self.assertIn("lines that start with >", p.read_text(encoding="utf-8"))      # the AI's wording stays
+
+    def test_older_reading_pages_are_rewritten_once(self):
+        _, p = self.one()
+        out = readable.path_for(self.cfg, p.name)
+        out.write_text("old look", encoding="utf-8")
+        (store.state_dir() / "reading-look").unlink(missing_ok=True)
+        engine.read_verdicts(self.cfg)
+        self.assertIn(look.MADE_BY, out.read_text(encoding="utf-8"))
+
+    def test_setup_asks_four_questions_and_the_use_first(self):
+        asked = []
+        answers = iter(["3", str(self.tmp / "My captures"), "2", "n"])
+
+        def fake_input(q=""):
+            asked.append(q)
+            return next(answers)
+        out = io.StringIO()
+        with mock.patch("builtins.input", fake_input), contextlib.redirect_stdout(out), \
+                mock.patch.object(manage, "set_signin"):
+            manage.setup()
+        text = out.getvalue() + "".join(asked)
+        self.assertEqual((len(asked), config.load().use, config.load()["media"]), (4, "agent", "frames"))
+        for n in range(1, 5):
+            self.assertIn(f"{n} of 4.", text)
+        self.assertLess(text.index("How will you mostly use"), text.index("SMS is set up"))
+        self.assertNotIn("kept beside", text)
+
+    def test_setup_use_as_an_option(self):
+        with mock.patch.object(manage, "set_signin"), mock.patch.object(manage, "stop", return_value=False):
+            self.assertEqual(CommandLine.call(self, "--setup", "--use", "read")[0], 0)
+            self.assertEqual(CommandLine.call(self, "--setup", "--use", "mostly")[0], 2)
+        self.assertEqual(config.load().use, "read")
+
+    def test_ticktick_shows_one_step_at_a_time(self):
+        from salvager.connectors import ticktick
+        seen, out = [], io.StringIO()
+
+        def fake_input(q=""):
+            seen.append(out.getvalue().count("\nStep "))
+            return {"Client ID": "cid", "Client Secret": "sec", "Number [1]": ""}.get(q.strip().rstrip(": ").split(" [k")[0], "")
+        tt = ticktick.TickTick()
+        with mock.patch("builtins.input", fake_input), contextlib.redirect_stdout(out), \
+                mock.patch.object(ticktick, "copy_text", return_value=True) as copied, \
+                mock.patch.object(ticktick.webbrowser, "open"), \
+                mock.patch.object(tt, "_sign_in", return_value={"access_token": "a"}), \
+                mock.patch.object(tt, "_pick_list", return_value=("L", "SMS saves")):
+            tt.setup()
+        text = out.getvalue()
+        self.assertEqual(seen, [1, 1, 2, 3, 4, 4])
+        self.assertLess(text.index("Use the same TickTick account as on your phone"), text.index("Step 1"))
+        copied.assert_called_once_with(ticktick.REDIRECT)
+        self.assertTrue(text.rstrip().endswith("Connected. Share a post to SMS saves and it appears on your page."))
+        self.assertIn(b"TickTick is connected. You can close this tab.", ticktick.answer_page(True))
+        self.assertNotIn(b"<script", ticktick.answer_page(True))
+
+    def test_the_words_a_person_reads(self):
+        j, _ = self.one()
+        text = CommandLine.call(self, "--status")[1] + CommandLine.call(self, j["url"])[1]
+        self.assertIn("1 waiting to be decided, 0 in progress, 0 failed, 0 decided", text)
+        self.assertIn("(waiting to be decided)", text)
+        for word in ("delivered", "captured", "verdict", "packet"):
+            self.assertNotIn(word, text)
+        self.assertIn("Capture once. Decide what it's worth.", CommandLine.call(self, "--help")[1])
+        with mock.patch.object(engine, "decide", side_effect=RuntimeError("x")):
+            self.assertIn(b"social-media-salvager --diagnose", self.post("/api/decide", {"key": "x"})[1])
 
 
 if __name__ == "__main__":

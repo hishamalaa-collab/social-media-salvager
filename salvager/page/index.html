@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Social Media Salvager</title>
+<link rel="icon" type="image/svg+xml" href="/ha-mark.svg">
 <style>
 @font-face{font-family:Kufam;font-weight:700;src:url(/fonts/kufam-700.ttf)}
 @font-face{font-family:"IBM Plex Sans";font-weight:400;src:url(/fonts/plex-400.ttf)}
@@ -37,11 +38,11 @@ button.link{border:0;background:none;color:var(--garnet);text-decoration:underli
 button:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .add{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end;margin-top:24px}
-.counts{display:flex;flex-wrap:wrap;gap:8px 28px;border-top:2px solid var(--oxblood);border-bottom:1px solid var(--hairline);padding:12px 0;margin-top:28px}
-.counts b{font-variant-numeric:tabular-nums lining-nums;font-size:20px;margin-right:6px}
-.counts span{color:var(--muted)}
+.counts{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:18px;color:var(--muted)}
+.counts b{font-variant-numeric:tabular-nums lining-nums;font-size:19px;color:var(--ink);margin-right:4px}
 .add button{height:45px}
-.say{min-height:24px;margin-top:8px}
+.say{margin-top:8px}
+.say:empty{margin:0}
 .bad{color:var(--negative);font-weight:600}
 
 /* a capture and its five boxes */
@@ -58,12 +59,31 @@ button:disabled{opacity:.55;cursor:default}
 .line{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-top:8px}
 .line button{height:43px}
 .hint{color:var(--muted);font-size:15px;margin-top:6px}
-.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
-.ways div{background:var(--stone1);padding:14px 16px}
-.ways b{display:block;color:var(--oxblood);margin-bottom:4px}
-.ways p{font-size:15px}
+
+/* the one next step */
+.next{background:var(--oxblood);color:var(--bone);padding:20px 22px;margin-top:20px}
+.next h2{color:var(--bone);font-size:23px;margin:0}
+.next h2:focus{outline:0}
+.next p,.next li{margin-top:8px}
+.next ol{margin:0;padding-left:20px}
+.next li{background:none;border:0;padding:0;display:list-item}
+.next .add{margin-top:14px}
+.next button{border-color:var(--bone);background:var(--bone);color:var(--oxblood)}
+.next button.link,.next a{color:var(--bone);background:none}
+.next :focus-visible{outline-color:var(--bone)}
+.next .say.bad{color:var(--bone)}
+.next.quiet{background:#fff;color:var(--ink);border:1px solid var(--hairline)}
+.which{display:flex;margin-top:14px;border:1px solid var(--bone)}
+.which button{flex:1;background:none;color:var(--bone);border:0;padding:10px 8px}
+.which button[aria-pressed=true]{background:var(--bone);color:var(--oxblood)}
+.copy{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.copy code{flex:1;min-width:0;background:var(--bone);color:var(--ink);padding:11px 12px;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+.other{margin-top:14px;border:0;padding:0}
+.other div{display:flex;flex-wrap:wrap;gap:8px}
 code{font:500 14px/1.4 ui-monospace,Consolas,monospace;background:#fff;padding:1px 4px;overflow-wrap:anywhere}
-.wait{font-weight:600;color:var(--oxblood)}
+a.read{display:inline-block;padding:4px 0;font-weight:600}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .chip{display:inline-block;background:var(--stone1);border-radius:4px;padding:1px 8px;font-size:14px;font-weight:600;margin-left:8px;white-space:nowrap}
 
 ul{list-style:none;margin:0;padding:0}
@@ -71,57 +91,50 @@ li{background:#fff;border-bottom:1px solid var(--hairline);padding:12px 14px;dis
 li .t{overflow-wrap:anywhere;min-width:0}
 li .d{color:var(--muted);font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
 li small{display:block;color:var(--muted);font-size:15px}
-li .acts{white-space:nowrap}
-li .acts button+button{margin-left:14px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;color:var(--ink);border:1px solid var(--hairline);padding:16px;max-height:420px;overflow:auto;font:inherit;margin:14px 0 0;unicode-bidi:plaintext}
-details{margin-top:44px;border-top:1px solid var(--hairline);padding-top:14px}
+li .acts{white-space:nowrap;margin:0}
+details.paste{margin-top:44px;border-top:1px solid var(--hairline);padding-top:14px}
 summary{cursor:pointer;font-weight:600;color:var(--oxblood)}
-details p{margin:10px 0;color:var(--muted)}
-details button{margin-top:10px}
+details.paste p{margin:10px 0;color:var(--muted)}
+details.paste button{margin-top:10px}
 .empty{background:#fff;border:1px solid var(--hairline);padding:22px 24px;color:var(--muted)}
 footer{margin-top:56px;padding-bottom:40px;color:var(--muted);font-size:15px}
 footer p{overflow-wrap:anywhere}
 [hidden]{display:none!important}
-@media(max-width:720px){h1{font-size:25px}.add{grid-template-columns:1fr}.ways{grid-template-columns:1fr}.card{padding:16px}.line{grid-template-columns:1fr}li{flex-direction:column;gap:4px}}
+@media(max-width:720px){h1{font-size:25px}.add{grid-template-columns:1fr}.next{padding:18px 16px}.next .copy{flex-direction:column}.card{padding:16px}.line{grid-template-columns:1fr}li{flex-direction:column;gap:4px}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><a href="https://www.linkedin.com/in/hishamalaaedin" target="_blank" rel="noopener noreferrer" title="Made by Hisham Alaaedin"><img src="/ha-mark.svg" width="32" height="32" alt="Hisham Alaaedin on LinkedIn"></a><h1>Social Media Salvager</h1></div>
-  <p class="sub">Captures quietly. Read it, take it to any AI session, or hand it to your agent.</p>
-  <form class="add" id="add">
+  <p class="sub">Capture once. Decide what it's worth.</p>
+  <div id="addTop"><form class="add" id="add">
     <div><label for="link">Link</label><input id="link" required autocomplete="off" placeholder="https://"></div>
     <div><label for="note">Why are you saving it?</label><input id="note" autocomplete="off" dir="auto"></div>
     <button class="main">Capture</button>
   </form>
-  <p class="say" id="say" role="status"></p>
-  <div class="counts" id="counts" aria-label="Captures by state"></div>
+  <p class="say" id="say" role="status"></p></div>
+  <p class="counts" id="counts" hidden></p>
 </header>
 <main>
-  <h2>Three ways to use a capture</h2>
-  <div class="ways">
-    <div><b>Read it</b><p>Open "Read the capture" on any item here, or <code>history.html</code> in your captures folder. It opens with SMS closed.</p></div>
-    <div><b>Take it to any AI session</b><p>Open Claude Code, Codex or another assistant in your captures folder and say "Let's go through my captures". For a chat that cannot open folders, run <code>social-media-salvager --review</code> and add <code>review.md</code>.</p></div>
-    <div><b>Hand it to your agent</b><p>Point your always-on agent at <code>AGENT-INSTRUCTION.md</code> in your captures folder.</p></div>
-  </div>
-  <h2 id="qh">Waiting to be decided <span class="wait" id="waitN"></span></h2>
-  <p class="hint">No rush. When you decide, one tap records it, and you can change it later.</p>
-  <section id="queue" aria-labelledby="qh"></section>
+  <section class="next" id="next" aria-labelledby="nextH" hidden></section>
+  <details class="other" id="other" hidden><summary>Use them another way</summary><div id="ways"></div></details>
+  <section id="queueBox" hidden><h2 id="qh">Waiting to be decided</h2><section id="queue" aria-labelledby="qh"></section></section>
   <section id="activeBox" hidden><h2>In progress</h2><ul id="active"></ul></section>
   <section id="failedBox" hidden><h2>Failed</h2><ul id="failed"></ul></section>
   <section id="decidedBox" hidden><h2>Decided</h2><section id="decided"></section></section>
-  <details>
+  <details class="paste" id="pasteBox" hidden>
     <summary>Paste decisions from a chat</summary>
-    <p>A chat that cannot open folders ends with a few lines such as: youtube:abc123 | adopt as reference | my workshop | why. Paste them here.</p>
+    <p>A chat ends with a few lines, one for each decision. Paste them here.</p>
     <label for="lines">Decision lines</label>
-    <textarea id="lines" rows="5"></textarea>
+    <textarea id="lines" rows="5" placeholder="youtube:abc123 | adopt as reference | my workshop | why"></textarea>
     <button id="paste" type="button">Record them</button>
     <p class="say" id="pasted" role="status"></p>
   </details>
+  <p class="vh" id="live" role="status"></p>
 </main>
 <footer>
   <p>This page runs on your computer and only opens there. Your captures: <span id="folder"></span></p>
-  <p>Social Media Salvager <span id="version"></span>, by Hisham Alaaedin. Free, as is.</p>
+  <p>Social Media Salvager <span id="version"></span>. Free, as is. Made by <a href="https://www.linkedin.com/in/hishamalaaedin" target="_blank" rel="noopener noreferrer">Hisham Alaaedin</a>.</p>
 </footer>
 <script nonce="{{nonce}}">
 "use strict";
@@ -133,7 +146,6 @@ function el(tag,props,...kids){const e=document.createElement(tag);
 async function post(path,body){
   const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-SMS-Token":TOKEN},body:JSON.stringify(body)});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"That did not work");return d}
-const STATE={ready:"Ready",capturing:"Capturing",captured:"Captured",delivered:"Delivered",failed:"Failed"};
 const SOURCE={tiktok:"TikTok",youtube:"YouTube",instagram:"Instagram",facebook:"Facebook",x:"X",linkedin:"LinkedIn",web:"Web page",image:"Screenshot"};
 const VERDICT={adopt:"Adopted",park:"Parked",drop:"Dropped"};
 const title=j=>j.title||j.url, two=n=>String(n).padStart(2,"0");
@@ -150,76 +162,125 @@ const WORD={use:"Adopted",fix:"Adopted with a fix",reference:"Adopted as referen
 const boxOf=j=>j.verdict==="adopt"?(j.adopt_as==="fix"||j.adopt_as==="reference"?j.adopt_as:"adopt"):j.verdict;
 const decided=j=>j.verdict==="adopt"?WORD[j.adopt_as]||"Adopted":VERDICT[j.verdict]||"";
 const lineOf=(j,b)=>b==="reference"?j.adopted_to:b==="park"?j.park_until:b==="adopt"?"":j.verdict_reason;
-function made(j){if(j.verdict!=="adopt")return"";if(j.adopt_as==="reference")return j.adopted_to?"For: "+j.adopted_to:"";
+function made_(j){if(j.verdict!=="adopt")return"";if(j.adopt_as==="reference")return j.adopted_to?"For: "+j.adopted_to:"";
   return j.adopted_to?"Made: "+j.adopted_to:"Nothing made yet"}
-function readToggle(j){
-  const open=el("pre",{hidden:true,tabIndex:0});
-  const b=el("button",{type:"button",className:"link",onclick:async()=>{
-    if(open.hidden&&!open.textContent)try{const r=await fetch("/api/packet/"+encodeURIComponent(j.key));const d=await r.json();open.textContent=d.text||d.error}catch{open.textContent="The service has stopped."}
-    open.hidden=!open.hidden;b.textContent=open.hidden?"Read the capture":"Close the capture"}},"Read the capture");
-  return[b,open]}
+const readLink=j=>el("a",{className:"read",href:"/read/"+j.key,target:"_blank",rel:"noopener","data-f":"read-"+j.key},"Read the capture");
 function card(j,changing){
   const err=el("p",{className:"bad",role:"alert"});
   const cur=j.verdict&&j.verdict!=="new"&&!j.due?boxOf(j):"";
   const done=el("div",{className:"done",hidden:!cur||!(changing||tapped===j.key)});
   function showDone(b){
-    const rec=el("p",{className:"rec"},"Recorded: "+decided(j)+(j.verdict_date?"":"")+". You can change it any time.");
+    const rec=el("p",{className:"rec"},"Recorded: "+decided(j)+". You can change it any time.");
     const kids=[rec];
-    if(LINE[b]){const id="line-"+j.key, input=el("input",{id,dir:"auto",value:lineOf(j,b)||""});
+    if(LINE[b]){const id="line-"+j.key, input=el("input",{id,dir:"auto",value:lineOf(j,b)||"","data-f":id});
       const save=el("button",{type:"button",onclick:async()=>{err.textContent="";
         try{await post("/api/decide",{key:j.key,box:b,line:input.value});save.textContent="Saved";tapped=null;last="";await refresh()}catch(x){err.textContent=x.message}}},"Save");
       kids.push(el("div",{className:"line"},el("div",{},el("label",{htmlFor:id},LINE[b]+" (optional)"),input),save));
       if(b==="park")kids.push(el("p",{className:"hint"},"Only a date, written as DD/MM/YYYY, brings it back by itself. A project or an event does not."))}
-    const m=made(j);if(m)kids.push(el("p",{className:"hint",dir:"auto"},m));
+    const m=made_(j);if(m)kids.push(el("p",{className:"hint",dir:"auto"},m));
     kids.push(el("button",{type:"button",className:"link",onclick:()=>{tapped=null;last="";refresh()}},"Done"));
     done.replaceChildren(...kids,err);done.hidden=false}
   const boxes=el("div",{className:"boxes",role:"group","aria-label":"Decide"},...BOXES.map(([b,t])=>{
     const btn=el("button",{type:"button",onclick:async()=>{err.textContent="";
       try{await post("/api/decide",{key:j.key,box:b,line:""});tapped=j.key;last="";await refresh()}catch(x){err.textContent=x.message}}},t);
-    btn.setAttribute("aria-pressed",String(cur===b));return btn}));
+    btn.setAttribute("aria-pressed",String(cur===b));btn.setAttribute("data-f",`${b}-${j.key}`);return btn}));
   if(cur&&(changing||tapped===j.key))showDone(cur);
-  const [rb,rp]=readToggle(j);
   return el("article",{className:"card","data-key":j.key},
     j.due?el("p",{className:"meta"},`Back from parking: you parked it until ${j.park_until}`):"",
     el("h3",{dir:"auto"},title(j)),
     el("p",{className:"meta"},source(j),j.author?" · "+j.author:""," · "+when(j),incomplete(j)),
     j.incomplete?el("p",{className:"meta"},"Missing: "+(j.missing||[]).join(", ")):"",
     el("p",{className:"why",dir:"auto"},j.note?"Why you shared it: "+j.note:el("span",{className:"none"},"You left no note when you shared it.")),
-    rb,rp,boxes,done,err)}
+    readLink(j),boxes,done,err)}
 function row(j,right,small){return el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),incomplete(j),small?el("small",{dir:"auto"},small):""),right)}
 function busy(){const a=document.activeElement;return a&&a.tagName==="INPUT"&&a.closest("#queue,#decided")&&a.value!==a.defaultValue}
 
-function draw(){
+
+// ---- the one next step, by how this person uses their captures
+const store=k=>{try{return localStorage.getItem(k)}catch{return null}}, keep=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+const USE={read:"Read them myself",ai:"Go through them with an AI",agent:"Hand them to my always-on agent"};
+const TOOL={claude:"Claude Code",codex:"Codex",chat:"A chat app"};
+let tool=TOOL[store("sms-tool")]?store("sms-tool"):"claude", made=null, shown="", typeLink=false;
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch{
+    const a=el("textarea",{value:t});document.body.append(a);a.select();const ok=document.execCommand("copy");a.remove();return ok}}
+function copyRow(text,name){
+  const b=el("button",{type:"button","aria-label":"Copy "+name,"data-f":"copy-"+name,onclick:async()=>{
+    const ok=await copyText(text);b.textContent=ok?"Copied":"Select it";$("live").textContent=ok?"Copied":"Not copied. Select the line and copy it.";
+    setTimeout(()=>{b.textContent="Copy";$("live").textContent=""},2000)}},"Copy");
+  return el("div",{className:"copy"},el("code",{},text),b)}
+const head=t=>el("h2",{id:"nextH",tabIndex:-1},t);
+function phoneSteps(){return[el("p",{},`On your phone: Share, TickTick, then the list "${data.list||"SMS saves"}". Add a line on why.`),el("p",{},"It shows up here in a few minutes.")]}
+function openPaste(){$("pasteBox").open=true;$("pasteBox").scrollIntoView();$("lines").focus()}
+function chatSteps(){
+  const say=el("span",{role:"status"},made?`${made.file} is ready: ${made.count} ${made.count===1?"capture":"captures"} in it, ${made.left} left.`:"");
+  const make=el("button",{type:"button","data-f":"make",onclick:async()=>{make.disabled=true;
+    try{made=await post("/api/review",{});shown="";draw();const f=document.querySelector('[data-f="folder"]');if(f)f.focus()}
+    catch(x){say.textContent=x.message;make.disabled=false}}},"Make the file");
+  const folder=made?el("button",{type:"button","data-f":"folder",onclick:()=>post("/api/folder",{}).catch(x=>{say.textContent=x.message})},"Open folder"):"";
+  return el("ol",{},el("li",{},"Make the file for your chat.",el("div",{className:"acts"},make,folder,say)),
+    el("li",{},"Add it to a new chat and say:",copyRow(data.lines.chat,"what to say")),
+    el("li",{},el("button",{type:"button",className:"link","data-f":"openpaste",onclick:openPaste},"Paste the lines it gives you back here"),"."))}
+function nextStep(){
   const d=data;
+  if(!any())return[head(d.active.length?"Your first capture is on its way":"Share one post to try it"),
+    ...(d.active.length?[el("p",{},"It shows up here by itself. A video takes about as long as it plays.")]:
+      d.phone?[...phoneSteps(),typeLink?"":el("p",{},el("button",{type:"button",className:"link","data-f":"typelink",onclick:()=>{typeLink=true;shown="";draw();$("link").focus()}},"Or paste a link instead"))]:
+      [el("p",{},"Paste a link to any post you saved, and a line on why.")])];
+  if(!d.counts.waiting)return[head("Nothing is waiting"),el("p",{},"Share a post or paste a link.")];
+  if(d.use==="read")return[head(d.counts.waiting===1?"Read your new capture":"Read your new captures"),el("p",{},"When you know what it is worth, tap a box.")];
+  if(d.use==="agent")return[head("Tell your agent once"),el("p",{},"Paste this line into its instructions."),copyRow(d.lines.agent,"the line for your agent")];
+  const pick=el("div",{className:"which",role:"group","aria-label":"Which AI"},...Object.entries(TOOL).map(([k,t])=>
+    el("button",{type:"button","aria-pressed":String(tool===k),"data-f":"tool-"+k,onclick:()=>{tool=k;keep("sms-tool",k);shown="";draw()}},t)));
+  return[head(d.counts.waiting===1?"Go through it with your AI":"Go through them with your AI"),pick,...(tool==="chat"?[chatSteps()]:
+    [el("p",{},`Paste this one line into ${d.lines.terminal}.`),copyRow(d.lines[tool],"the line for "+TOOL[tool])])]}
+const any=()=>data.queue.length+data.decided.length>0;
+function drawNext(){
+  const d=data, sig=JSON.stringify([any(),d.active.length>0,d.phone,d.list,d.use,tool,d.counts.waiting>0,d.counts.waiting===1,made,typeLink,d.lines]);
+  if(sig===shown)return;shown=sig;
+  const inside=!any()&&!d.active.length&&(!d.phone||typeLink), form=[$("add"),$("say")];
+  const f=document.activeElement, typing=form[0].contains(f)?f:null;
+  if(!inside)$("addTop").append(...form);
+  $("next").replaceChildren(...nextStep(),...(inside?form:[]));
+  if(typing)typing.focus();
+  $("addTop").hidden=!any();$("next").hidden=false;
+  $("next").classList.toggle("quiet",any()&&!d.counts.waiting);
+  $("other").hidden=$("pasteBox").hidden=!any();
+  $("ways").replaceChildren(...Object.entries(USE).filter(([k])=>k!==d.use).map(([k,t])=>
+    el("button",{type:"button",onclick:async()=>{try{await post("/api/use",{use:k});$("other").open=false;await refresh();$("nextH").focus();$("next").scrollIntoView({block:"nearest"})}
+      catch(x){$("live").textContent=x.message}}},t)))}
+
+function draw(){
+  const d=data, c=d.counts;
   $("folder").textContent=d.folder;$("version").textContent=d.version;
-  $("counts").replaceChildren(el("div",{},el("b",{},String(d.waiting)),el("span",{},"Waiting to be decided")),
-    ...Object.entries(STATE).map(([k,t])=>el("div",{},el("b",{},String(d.counts[k])),el("span",{},t))));
-  $("waitN").textContent=`(${d.waiting})`;
-  if(busy())return;                                   // leave a line being typed alone
-  const just=tapped&&d.decided.find(j=>j.key===tapped);
-  const q=[...(just?[just]:[]),...d.queue];
-  $("queue").replaceChildren(...(q.length?q.map(j=>card(j,false)):[el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to TickTick.")]));
-  const fill=(id,list,f)=>{$(id+"Box").hidden=!list.length;$(id).replaceChildren(...list.map(f))};
-  fill("active",d.active,j=>row(j,el("span",{className:"d"},STATE[j.state]),j.note));
-  fill("failed",d.failed,j=>row(j,el("span",{className:"acts"},
-    el("button",{className:"link",onclick:()=>post("/api/retry",{key:j.key}).then(refresh)},"Try again"),
-    el("button",{className:"link",onclick:()=>post("/api/dismiss",{key:j.key}).then(refresh)},"Take off the list")),
-    j.reason+(j.next_try?". It will be tried again by itself":"")));
-  const rest=d.decided.filter(j=>j.key!==tapped);
-  $("decidedBox").hidden=!rest.length;
-  $("decided").replaceChildren(...rest.map(j=>{const box=el("div",{});
-    const summary=el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),
-      el("small",{dir:"auto"},[decided(j),j.verdict_date?j.verdict_date.split("-").reverse().join("/"):"",boxOf(j)==="reference"?"":lineOf(j,boxOf(j))||"",made(j)].filter(Boolean).join(" · "))),
-      el("span",{className:"acts"},el("button",{className:"link",onclick:()=>{box.replaceChildren(card(j,true))}},"Change")));
-    box.append(el("ul",{},summary));return box}))}
+  $("counts").hidden=!any();
+  $("counts").replaceChildren(...[[c.waiting,"waiting to be decided"],[c.active,"in progress"],[c.failed,"failed"]].map(([n,t])=>el("span",{},el("b",{},String(n)),t)));
+  const at=document.activeElement&&document.activeElement.getAttribute("data-f");
+  drawNext();
+  if(!busy()){                                        // leave a line being typed alone
+    const just=tapped&&d.decided.find(j=>j.key===tapped);
+    const q=[...(just?[just]:[]),...d.queue];
+    const fill=(id,list,f)=>{$(id+"Box").hidden=!list.length;$(id).replaceChildren(...list.map(f))};
+    fill("queue",q,j=>card(j,false));
+    fill("active",d.active,j=>row(j,"",j.note));
+    fill("failed",d.failed,j=>row(j,el("span",{className:"acts"},
+      el("button",{className:"link","data-f":"again-"+j.key,onclick:()=>post("/api/retry",{key:j.key}).then(refresh)},"Try again"),
+      el("button",{className:"link","data-f":"off-"+j.key,onclick:()=>post("/api/dismiss",{key:j.key}).then(refresh)},"Take off the list")),
+      j.reason+(j.next_try?". It will be tried again by itself":"")));
+    fill("decided",d.decided.filter(j=>j.key!==tapped),j=>{const box=el("div",{});
+      const summary=el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),
+        el("small",{dir:"auto"},[decided(j),j.verdict_date?j.verdict_date.split("-").reverse().join("/"):"",boxOf(j)==="reference"?"":lineOf(j,boxOf(j))||"",made_(j)].filter(Boolean).join(" · "))),
+        el("span",{className:"acts"},el("button",{className:"link","data-f":"change-"+j.key,onclick:()=>{box.replaceChildren(card(j,true));box.querySelector("button").focus()}},"Change")));
+      box.append(el("ul",{},summary));return box})}
+  if(at&&document.activeElement===document.body){const e=[...document.querySelectorAll("[data-f]")].find(x=>x.getAttribute("data-f")===at);if(e)e.focus({preventScroll:true})}}
 let last="";
 async function refresh(){
   try{const t=await(await fetch("/api/status")).text();if($("say").dataset.off){$("say").textContent="";delete $("say").dataset.off}
     if(t===last)return;last=t;data=JSON.parse(t);draw()}
-  catch{$("say").textContent="SMS has stopped. Start it again with: social-media-salvager";$("say").className="say bad";$("say").dataset.off=1}}
+  catch{$("say").textContent="SMS has stopped. To start it again, type: social-media-salvager";$("say").className="say bad";$("say").dataset.off=1}}
 $("add").onsubmit=async e=>{e.preventDefault();$("say").className="say";
   try{const r=await post("/api/add",{link:$("link").value,note:$("note").value});
-    $("say").textContent=r.new?"In the queue.":"You already saved this one.";e.target.reset();refresh()}
+    $("say").textContent=r.new?"In progress.":"You already saved this one.";e.target.reset();refresh()}
   catch(x){$("say").textContent=x.message;$("say").className="say bad"}};
 $("paste").onclick=async()=>{try{$("pasted").textContent=(await post("/api/paste",{text:$("lines").value})).lines.join(". ");$("lines").value="";last="";refresh()}catch(x){$("pasted").textContent=x.message}};
 refresh();setInterval(refresh,2000);

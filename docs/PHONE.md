@@ -4,19 +4,19 @@ The phone route is **TickTick**, a free to-do app with a share button on iPhone 
 
 Your computer has to be on and SMS running to capture. If it is not, what you shared simply waits in TickTick.
 
-> **Status: being tested.** The steps below are checked on real phones before release; until then, treat them as a guide.
+> **Status: being tested.** The iPhone steps are being checked. The Android steps have not been tested.
 
-## Once, on your computer (about five minutes)
+## Once, on your computer (about 10 to 15 minutes)
 
-1. Install TickTick on your phone and make a free account, if you have none.
+1. Install TickTick on your phone and make a free account, if you have none. Use that same account on the computer.
 2. On your computer run:
 
    ```
    social-media-salvager --ticktick
    ```
 
-3. Follow the steps it prints. In short: on TickTick's developer site you register a small app of your own called SMS, paste one address into it, and copy two codes back. Then you sign in to TickTick in your browser and click **Allow**. Nothing of anyone else's is used.
-4. Pick the list SMS reads. A new list called **SMS saves** is the default; use it only for posts you want to save.
+3. Follow the steps. It shows one at a time. In short: on TickTick's developer site you register a small app of your own called SMS, paste one address into it, and copy two codes back. Then you sign in to TickTick in your browser and click **Allow**. Nothing of anyone else's is used.
+4. Pick the list SMS reads. **SMS saves**, a new list, is the default; use it only for posts you want to save.
 
 SMS now checks that list every two minutes while it runs. Your sign-in stays on your computer, in the SMS app folder, never in your captures folder. TickTick sign-ins last about six months; when one runs out, SMS says so on `--status` and the fix is to run `--ticktick` again.
 
@@ -29,7 +29,7 @@ SMS now checks that list every two minutes while it runs. Your sign-in stays on 
 
 Within about two minutes of your computer seeing it, SMS captures the post and ticks the task. A capture that fails keeps its task open, so you see it; the reason is on your page.
 
-To ask for more or less, start the description with `brief` or `full`, or add a tag `full` or `brief`. See [How much to capture](../README.md#how-much-to-capture).
+To ask for more or less, start the description with `brief` or `full`, or add a tag `full` or `brief`. See [How much to capture](DEPTHS.md).
 
 ## Without TickTick
 
@@ -47,4 +47,4 @@ On your computer, save the picture into the `drop` folder inside your captures f
 
 ## Check that it works
 
-Share one link to your SMS saves list, then on your computer run `social-media-salvager --run`. If nothing is found, run `social-media-salvager --status`: it names a TickTick problem if there is one.
+Share one link to SMS saves, then on your computer run `social-media-salvager --run`. If nothing is found, run `social-media-salvager --status`: it names a TickTick problem if there is one.

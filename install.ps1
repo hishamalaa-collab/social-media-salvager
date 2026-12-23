@@ -86,7 +86,7 @@ function Find-Model {
 
 Write-Host ""
 Write-Host "Social Media Salvager" -ForegroundColor White
-Write-Host "Capture a saved post, then decide what it is worth."
+Write-Host "Capture once. Decide what it's worth."
 Write-Host ""
 Write-Host "Looking at what this computer already has ..."
 
@@ -319,8 +319,7 @@ $bin = Join-Path $App "bin"
 New-Item -ItemType Directory -Force $bin | Out-Null
 Copy-Item -LiteralPath $Cli -Destination (Join-Path $bin "social-media-salvager.exe") -Force
 $short = Get-Command "sms" -ErrorAction SilentlyContinue | Select-Object -First 1
-$sms = "social-media-salvager"
-if (-not $short -or $short.Source -like "$bin\*") { Copy-Item -LiteralPath $Cli -Destination (Join-Path $bin "sms.exe") -Force; $sms = "sms" }
+if (-not $short -or $short.Source -like "$bin\*") { Copy-Item -LiteralPath $Cli -Destination (Join-Path $bin "sms.exe") -Force }
 
 $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
 $path = [string]$key.GetValue("Path", "", "DoNotExpandEnvironmentNames")
@@ -356,5 +355,4 @@ Write-Host ""
 & $Cli
 if ($LASTEXITCODE) { Write-Host "SMS did not start. Run: social-media-salvager --diagnose" -ForegroundColor Yellow }
 Write-Host ""
-Write-Host "In a new terminal, type: $sms"
-Write-Host "In this one, until you open a new one: & `"$full`""
+Write-Host "To open your page again, open a new terminal and type: social-media-salvager"

@@ -6,6 +6,7 @@ keeps other websites open in the same browser out."""
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sys
 import threading
@@ -13,7 +14,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 
-from . import VERSION, config, engine, packet, sources, store
+from . import COMMAND, VERSION, config, engine, packet, readable, sources, store
 
 HOST = "127.0.0.1"
 ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
@@ -25,6 +26,10 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
           "/fonts/plex-arabic-600.ttf": ("fonts/plex-arabic-600.ttf", "font/ttf")}
 CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'nonce-{n}'; font-src 'self'; img-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# A reading page shows a stranger's words: no scripts at all, nothing fetched, never in a frame.
+READ_CSP = ("default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src data:; base-uri 'none'; "
+            "form-action 'none'; frame-ancestors 'none'")
+STILL_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
 PUBLIC = ("key", "id", "url", "source", "kind", "title", "author", "note", "state", "incomplete", "missing",
           "reason", "ack", "problem", "verdict", "adopt_as", "verdict_reason", "adopted_to", "park_until",
           "verdict_date", "due", "packet", "next_try", "times")
@@ -42,19 +47,22 @@ def token() -> str:
 
 
 def snapshot(cfg) -> dict:
+    from . import connectors, manage
+    app = connectors.get(cfg["phone_app"])
     d = store.read()
+    for j in d["jobs"]:
+        j["title"] = packet.shown(j.get("title", ""))
     jobs = [{k: j.get(k, "") for k in PUBLIC} for j in d["jobs"]]
     newest = sorted(jobs, key=lambda j: max(j["times"].values(), default=""), reverse=True)
     queue = [{k: j.get(k, "") for k in PUBLIC} for j in engine.waiting(d)]
     waiting_keys = {j["key"] for j in queue}
-    return {"version": VERSION, "ending": cfg["ending"], "folder": str(cfg.captures_root),
-            "counts": {s: sum(j["state"] == s for j in jobs) for s in store.STATES},
-            "waiting": len(queue),
+    return {"version": VERSION, "folder": str(cfg.captures_root), "use": cfg.use,
+            "phone": bool(app), "list": app.list_name() if app else "", "lines": manage.use_lines(cfg),
+            "counts": engine.tally(d),
             "queue": queue,
             "decided": [j for j in newest if j["state"] in ("captured", "delivered") and j["key"] not in waiting_keys][:30],
             "active": [j for j in jobs if j["state"] in ("ready", "capturing")],
-            "failed": [j for j in newest if j["state"] == "failed"][:20],
-            "recent": [j for j in newest if j["state"] in ("captured", "delivered")][:30]}
+            "failed": [j for j in newest if j["state"] == "failed"][:20]}
 
 
 class Service(ThreadingHTTPServer):
@@ -92,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         if self.headers.get("Host", "") in (f"127.0.0.1:{port}", f"localhost:{port}"):
             return True
-        self._send(403, {"error": "this page only answers on this computer"})
+        self._send(403, {"error": "This page only opens on this computer."})
         return False
 
     def do_GET(self):
@@ -114,31 +122,51 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"app": "social-media-salvager", "version": VERSION})
         if path == "/api/status":
             return self._send(200, snapshot(config.load()))
-        if path.startswith("/api/packet/"):
-            cfg = config.load()
-            j = store.find(store.read(), path.rsplit("/", 1)[-1])
-            p = cfg.packets / j["packet"] if j and j["packet"] else None
-            if not p or not p.is_file():
-                return self._send(404, {"error": "that packet is not in the captures folder"})
-            parts = packet.split(p.read_text(encoding="utf-8-sig"))
-            return self._send(200, {"text": parts[1].strip() if parts else ""})
+        m = re.fullmatch(r"/read/([0-9a-f]{10})(?:/(\d{1,3}))?", path)
+        if m:
+            return self._read_page(m.group(1), m.group(2))
         self._send(404, {"error": "not found"})
+
+    def _read_page(self, key: str, still: str | None):
+        """The reading page of one known capture, or one of its stills by number. The page is built
+        afresh from the capture, escaped, so no HTML file in the captures folder is ever served:
+        anything a session wrote or changed there stays off this address."""
+        cfg = config.load()
+        j = next((x for x in store.read()["jobs"] if x["key"] == key and x["packet"]), None)
+        try:
+            text = (cfg.packets / j["packet"]).read_text(encoding="utf-8-sig") if j else ""
+        except OSError:
+            text = ""
+        if not packet.fields(text):
+            return self._send(404, {"error": "That capture is not in the captures folder."})
+        if still is None:
+            return self._send(200, readable.render(text, f"/read/{key}").encode(), "text/html; charset=utf-8",
+                              {"Content-Security-Policy": READ_CSP})
+        try:
+            f = (cfg.packets / readable.stills(text)[int(still)]).resolve()
+            if not f.is_relative_to(cfg.media.resolve()):
+                raise OSError
+            body = f.read_bytes()
+        except (IndexError, OSError):
+            return self._send(404, {"error": "not found"})
+        self._send(200, body, STILL_TYPES.get(f.suffix.lower(), "application/octet-stream"),
+                   {"Content-Security-Policy": READ_CSP})
 
     def do_POST(self):
         if not self._local():
             return
         if not secrets.compare_digest(self.headers.get("X-SMS-Token", ""), self.server.token):
-            return self._send(403, {"error": "reload the page and try again"})
+            return self._send(403, {"error": "Reload the page and try again."})
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if not 0 <= n <= 1_000_000:
-                return self._send(413, {"error": "too much text at once"})
+                return self._send(413, {"error": "That is too much text at once."})
             b = json.loads(self.rfile.read(n) or b"{}")
             cfg = config.load()
             if self.path == "/api/add":
                 url = sources.first_url(str(b.get("link", "")))
                 if not url:
-                    return self._send(400, {"error": "that does not look like a link"})
+                    return self._send(400, {"error": "That does not look like a link."})
                 job, new = engine.add(url, str(b.get("note", "")), "the page")
                 self.server.wake.set()
                 return self._send(200, {"new": new, "state": job["state"]})
@@ -151,6 +179,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if self.path == "/api/paste":
                 return self._send(200, {"lines": engine.paste_verdicts(cfg, str(b.get("text", "")))})
+            if self.path == "/api/use":
+                use = str(b.get("use", ""))
+                if use not in config.USES:
+                    return self._send(400, {"error": "Choose read, ai or agent."})
+                cfg.data["use"] = use
+                config.save(cfg)
+                return self._send(200, {"ok": True})
+            if self.path in ("/api/review", "/api/folder"):     # neither takes anything from the browser
+                from . import manage
+                if self.path == "/api/folder":
+                    manage.open_folder(cfg)
+                    return self._send(200, {"ok": True})
+                engine.read_verdicts(cfg)
+                out, n, left = manage.review_file(cfg)
+                return self._send(200, {"file": out.name, "count": n, "left": left})
             if self.path == "/api/retry":
                 with store.change() as d:
                     j = store.find(d, str(b.get("key", "")))
@@ -175,7 +218,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(400, {"error": str(e)})
         except Exception as e:
             engine.log(f"page error: {type(e).__name__}: {e}")
-            self._send(500, {"error": "that did not work; see --diagnose"})
+            self._send(500, {"error": f"That did not work. Run: {COMMAND} --diagnose"})
 
 
 def _watch(srv: Service):

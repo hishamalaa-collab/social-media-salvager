@@ -64,7 +64,12 @@ def headline(title: str, caption: str, n: int = 90) -> str:
     if len(s) <= n:
         return s
     first = re.match(r".{20,%d}?[.!?؟](?=\s)" % n, s)
-    return first.group(0) if first else s[:n].rsplit(" ", 1)[0].rstrip(" ,;:-") + " ..."
+    return first.group(0) if first else s[:n].rsplit(" ", 1)[0].rstrip(" ,;:-.") + "…"
+
+
+def shown(title: str) -> str:
+    """A title cut by an earlier version ended in ' ...'; show it as it is cut now."""
+    return re.sub(r"\s+\.\.\.$", "…", title or "")
 
 
 def slugify(s: str, n: int) -> str:
@@ -144,7 +149,7 @@ def set_fields(path: Path, values: dict):
     """Change only the named fields; every other line of the file stays as it is."""
     parts = split(path.read_text(encoding="utf-8-sig"))
     if not parts:
-        raise ValueError(f"{path.name} is not a capture packet")
+        raise ValueError(f"{path.name} is not a capture")
     head, body = parts
     left = dict(values)
     for i, line in enumerate(head):

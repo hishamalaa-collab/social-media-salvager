@@ -43,7 +43,7 @@ row() { printf "  %-38s %10s %10s   %s\n" "$1" "$2" "$3" "$4"; }
 part() { # name, download, disk, reason to skip
   if [ -n "$4" ]; then row "$1" - - "$4"; else row "$1" "$2 MB" "$3 MB" ""; DOWN=$((DOWN+$2)); DISK=$((DISK+$3)); fi; }
 here() { [ -e "$1" ] && echo "already installed by SMS" || true; }
-echo; echo "Social Media Salvager"; echo "Capture a saved post, then decide what it is worth."; echo
+echo; echo "Social Media Salvager"; echo "Capture once. Decide what it's worth."; echo
 row Part Download "On disk" ""
 part "Setup helper (uv)" 15 40 "$(here "$TOOLS/uv")"
 part "Python 3.12" 23 70 "${PY:+found, skipping}$([ -z "$PY" ] && here "$APP/python")"

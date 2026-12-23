@@ -589,7 +589,7 @@ def give_verdict(cfg: Config, key: str, verdict: str, reason: str = "", to: str 
         raise ValueError(problem)
     path = cfg.packets / j["packet"]
     if not path.exists():
-        raise ValueError(f"the packet {j['packet']} is no longer in the captures folder")
+        raise ValueError(f"the capture {j['packet']} is no longer in the captures folder")
     packet.set_fields(path, rec)
     read_verdicts(cfg)
     log(f"verdict {j['id']}: {v}{' ' + kind if kind else ''}")
@@ -668,6 +668,13 @@ def summary(results: list[str], d: dict | None = None) -> list[str]:
     if again:
         line += f", {again} already here"
     return [line, waiting_line(d if d is not None else store.read())]
+
+
+def tally(d: dict) -> dict:
+    """The four counts a person reads: waiting to be decided, in progress, failed, decided."""
+    n, filed = len(waiting(d)), sum(j["state"] in ("captured", "delivered") for j in d["jobs"])
+    return {"waiting": n, "active": sum(j["state"] in ("ready", "capturing") for j in d["jobs"]),
+            "failed": sum(j["state"] == "failed" for j in d["jobs"]), "decided": filed - n}
 
 
 def waiting_line(d: dict) -> str:

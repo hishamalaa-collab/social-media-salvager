@@ -1,5 +1,7 @@
 # Set up a session
 
+Your page has the line to paste for Claude Code or Codex, and the file for a chat. This page has the detail.
+
 Choose the assistant you already use. Every route uses the same runbook, `SESSION-INSTRUCTION.md`, which setup puts in your captures folder. The session checks each capture online first, gives you a list, goes through up to ten with you, and makes something useful from what you adopt in an `adopted` folder beside your captures. The decision is always yours.
 
 ## Assistants that open folders
@@ -27,7 +29,7 @@ Keep the normal permission prompts on in all three. The session reads this folde
 
 **Claude or ChatGPT, in the browser or the app**
 
-1. Run `social-media-salvager --review`. It writes `review.md`: the runbook and the ten oldest waiting captures, in one file. It says how many more wait.
+1. On your page, choose **A chat app** and click **Make the file** (or run `social-media-salvager --review`). It writes `review.md`: the runbook and the ten oldest waiting captures, in one file. It says how many more wait.
 2. Start a new chat, add `review.md`, and say: `Follow the instruction in this file.`
 3. At the end the chat gives you one line per decision. Copy them.
 4. Open your page (`social-media-salvager`), open **Paste decisions from a chat**, paste, and click **Record them**.

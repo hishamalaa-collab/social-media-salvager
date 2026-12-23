@@ -1,6 +1,6 @@
 """TickTick, the worked example of a connector.
 
-Each person registers their own TickTick developer app (free, about five minutes) and signs
+Each person registers their own TickTick developer app (free, about 10 to 15 minutes) and signs
 in with their own account. SMS ships with no client ID or secret. The sign-in is kept in
 ticktick.json in the app folder, readable only by this user, never in the captures folder.
 
@@ -22,7 +22,7 @@ import urllib.request
 import webbrowser
 
 from .. import COMMAND
-from ..config import WINDOWS, app_dir
+from ..config import WINDOWS, app_dir, copy_text
 from . import Connector, SignInNeeded, Task
 
 API = "https://api.ticktick.com/open/v1"
@@ -34,18 +34,28 @@ REDIRECT = f"http://localhost:{PORT}/ticktick"
 NEW_LIST = "SMS saves"
 APPS_PAGE = "https://developer.ticktick.com/manage"
 
-STEPS = f"""
-TickTick: a one-time setup, about five minutes. You register your own small "app" with
-TickTick, so SMS can read one list in your account and tick tasks when they are captured.
-Nothing of anyone else's is used, and you can remove it at any time.
+INTRO = """
+Connect TickTick: about 10 to 15 minutes, once.
+You make a small "app" of your own at TickTick, so SMS can read one list and tick what it captured.
 
-  1. Open {APPS_PAGE} and sign in with your TickTick account.
-  2. Click "+ App Name", type SMS, and save.
-  3. Open the new SMS app and click Edit. In "OAuth redirect URL" paste exactly:
-         {REDIRECT}
-     and save.
-  4. On the same page you see a Client ID and a Client Secret. Copy each one below.
-"""
+Use the same TickTick account as on your phone. Signed in to another one? Sign out first."""
+
+
+def _step(n: int, text: str):
+    print(f"\nStep {n} of 6. {text}")
+
+
+def answer_page(ok: bool) -> bytes:
+    """What the browser shows after Allow: a small page in the look of SMS."""
+    from .. import look
+    words = "TickTick is connected. You can close this tab." if ok else "TickTick did not connect. Go back to the setup window."
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Social Media Salvager</title>{look.icon()}<style>{look.fonts()}
+*{{box-sizing:border-box}}body{{margin:0;background:#F4F3F0;color:#2A2324;font:400 18px/1.5 "IBM Plex Sans",Arial,sans-serif}}
+header{{display:flex;gap:12px;align-items:center;background:#661A22;color:#F1ECE4;padding:20px 24px;font:700 22px/1.15 Kufam,Arial,sans-serif}}
+p{{margin:0;padding:40px 24px;font-weight:600}}</style></head>
+<body><header>{look.mark()}Social Media Salvager</header><p>{words}</p></body></html>""".encode()
 
 
 class TickTick(Connector):
@@ -73,6 +83,9 @@ class TickTick(Connector):
     def is_set_up(self) -> bool:
         d = self._load()
         return bool(d.get("access_token") and d.get("list_id"))
+
+    def list_name(self) -> str:
+        return self._load().get("list_name", "")
 
     def describe(self) -> str:
         d = self._load()
@@ -122,26 +135,35 @@ class TickTick(Connector):
 
     def setup(self) -> None:
         d = self._load()
-        print(STEPS)
+        print(INTRO)
+        _step(1, "Open TickTick's developer page and sign in.")
+        input("  Press Enter to open it: ")
         with contextlib.suppress(Exception):
-            if input("Open that page in your browser now? [Y/n]: ").strip().lower() in ("", "y", "yes"):
-                webbrowser.open(APPS_PAGE)
+            webbrowser.open(APPS_PAGE)
+        print(f"  If it did not open: {APPS_PAGE}")
+        input("  Signed in? Press Enter: ")
+        _step(2, 'Click "+ App Name", type SMS, and save.')
+        input("  Done? Press Enter: ")
+        _step(3, 'Open the new SMS app and click Edit. Paste this address in "OAuth redirect URL", and save.')
+        print(f"      {REDIRECT}")
+        if copy_text(REDIRECT):
+            print("  It is already copied: click in the box and press Ctrl+V." if WINDOWS
+                  else "  It is already copied: click in the box and press Cmd+V.")
+        input("  Saved? Press Enter: ")
+        _step(4, "Copy the Client ID, then the Client Secret, from that page. Paste each one here.")
         old_id = d.get("client_id", "")
-        cid = input(f"\nClient ID{' [keep the one saved]' if old_id else ''}: ").strip() or old_id
+        cid = input(f"  Client ID{' [keep the one saved]' if old_id else ''}: ").strip() or old_id
         old_secret = d.get("client_secret", "")
-        secret = input(f"Client Secret{' [keep the one saved]' if old_secret else ''}: ").strip() or old_secret
+        secret = input(f"  Client Secret{' [keep the one saved]' if old_secret else ''}: ").strip() or old_secret
         if not cid or not secret:
             raise SystemExit("Both the Client ID and the Client Secret are needed. Nothing was changed.")
         token = self._sign_in(cid, secret)
         d.update(client_id=cid, client_secret=secret, access_token=token["access_token"],
                  expires_in=int(token.get("expires_in") or 0), obtained=int(time.time()))
         self._save(d)
-        print("\nSigned in to TickTick.")
         d["list_id"], d["list_name"] = self._pick_list(d.get("list_id", ""))
         self._save(d)
-        print(f'\nSMS reads the open tasks in "{d["list_name"]}". Share a post from your phone to that list,\n'
-              "with why you saved it in the task's description. SMS captures it and ticks the task,\n"
-              "so your ticked tasks are your history.")
+        print(f"\nConnected. Share a post to {d['list_name']} and it appears on your page.")
 
     def _sign_in(self, cid: str, secret: str) -> dict:
         state = secrets.token_urlsafe(16)
@@ -154,10 +176,11 @@ class TickTick(Connector):
                     got.update({k: v[0] for k, v in q.items()})
                 ok = "code" in got
                 self.send_response(200)
-                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+                                                            "font-src data:; frame-ancestors 'none'")
                 self.end_headers()
-                self.wfile.write(("TickTick is connected to Social Media Salvager. You can close this tab."
-                                  if ok else "TickTick did not connect. Go back to the terminal.").encode())
+                self.wfile.write(answer_page(ok))
 
             def log_message(self, *a):
                 pass
@@ -170,8 +193,9 @@ class TickTick(Connector):
         srv.timeout = 5
         url = AUTHORIZE + "?" + urllib.parse.urlencode({"scope": SCOPE, "client_id": cid, "state": state,
                                                         "redirect_uri": REDIRECT, "response_type": "code"})
-        print("\nYour browser opens TickTick. Sign in if it asks, then click Allow.")
-        print(f"If no browser opens, copy this address into one:\n{url}\n")
+        _step(5, "Your browser opens TickTick again. Click Allow.")
+        input("  Press Enter to open it: ")
+        print(f"  If it did not open, copy this address into your browser:\n{url}")
         webbrowser.open(url)
         end = time.monotonic() + 300
         try:
@@ -201,8 +225,8 @@ class TickTick(Connector):
 
     def _pick_list(self, current: str) -> tuple[str, str]:
         lists = [p for p in (self._req("GET", "/project") or []) if not p.get("closed")]
-        print("\nWhich TickTick list should SMS read? Pick one you use only for posts to save.")
-        print(f'  1. Make a new list called "{NEW_LIST}" (recommended)')
+        _step(6, "Which list should SMS read? Use it only for posts you save.")
+        print(f'  1. Make a new list called "{NEW_LIST}" (suggested)')
         for i, p in enumerate(lists, 2):
             print(f"  {i}. {p.get('name', '')}{'   (the one chosen now)' if p['id'] == current else ''}")
         while True:

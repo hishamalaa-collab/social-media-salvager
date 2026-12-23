@@ -46,6 +46,10 @@ class Connector:
         """The guided first sign-in, run from the terminal."""
         raise NotImplementedError
 
+    def list_name(self) -> str:
+        """The list the person shares to, for the steps on the page."""
+        return ""
+
     def describe(self) -> str:
         """One line for the problem report, with no names, keys or list titles in it."""
         raise NotImplementedError

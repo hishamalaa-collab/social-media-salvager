@@ -4,10 +4,10 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from . import COMMAND, VERSION
+from . import COMMAND, TAGLINE, VERSION
 
 HELP = f"""Social Media Salvager {VERSION}
-Capture a saved post, quietly. Then read it, take it to any AI session, or hand it to your agent.
+{TAGLINE}
 
   {COMMAND}                       open your page and keep checking for new posts
   {COMMAND} <link> ["note"]       capture one link now (put the link in quotes)
@@ -22,10 +22,12 @@ Capture a saved post, quietly. Then read it, take it to any AI session, or hand 
   --retry [ID]           try failed captures again (all, or one)
   --dismiss ID           take a failed capture off the list
 
-  --setup                change where captures land, what is kept, and the rest
-  --setup --captures FOLDER --media frames|all|none --signin yes|no
+  --setup                change how you use your captures, where they land, and the rest
+  --setup --use read|ai|agent --captures FOLDER --signin yes|no
                          the same answers given at once, without questions (for an AI assistant installing SMS)
-  --ticktick             send posts from your phone through TickTick (a guided, five-minute setup)
+  --setup --media frames|all|none
+                         keep a few stills from each video (the default), the video too, or text only
+  --ticktick             send posts from your phone through TickTick (about 10 to 15 minutes, once)
   --ticktick off         stop reading TickTick; you can still paste links on your page
   --start, --stop        start or stop checking in the background
   --speech-model medium  better transcripts of Arabic dialect (1.5 GB download); small to go back
@@ -62,36 +64,13 @@ def _no_more(args: list[str]):
         die(f"Not understood: {' '.join(args)}\nNothing was run. See {COMMAND} --help")
 
 
-REVIEW_AT_MOST = 10
-
-
-def review_file(cfg) -> tuple[Path, int, int]:
-    """review.md: the runbook, then the ten oldest captures waiting to be decided.
-    Returns (the file, how many are in it, how many are left after them)."""
-    from . import engine, manage, store
-    everything = engine.waiting(store.read())
-    jobs, left = everything[:REVIEW_AT_MOST], max(0, len(everything) - REVIEW_AT_MOST)
-    parts = [manage.instruction("SESSION-INSTRUCTION.md", cfg),
-             f"\n\n# The waiting captures ({len(jobs)} in this file"
-             + (f", {left} more waiting after these)\n" if left else ")\n")]
-    for j in jobs:
-        p = cfg.packets / j["packet"]
-        if p.exists():
-            parts.append(f"\n\n<<<<< capture {j['id']} >>>>>\n\n" + p.read_text(encoding="utf-8-sig"))
-    out = cfg.captures_root / "review.md"
-    store.write_text(out, "".join(parts))
-    return out, len(jobs), left
-
-
 def print_status(cfg):
-    from . import engine, store
+    from . import engine, packet, store
     d = store.read()
-    for s in store.STATES:
-        print(f"  {s:<10} {sum(j['state'] == s for j in d['jobs'])}")
-    q = engine.waiting(d)
-    print(f"\n{engine.waiting_line(d)}")
+    n, q = engine.tally(d), engine.waiting(d)
+    print(f"{engine.waiting_line(d)}, {n['active']} in progress, {n['failed']} failed, {n['decided']} decided")
     for j in q:
-        print(f"  {j['id']}  {j['title'] or j['url']}" + ("  [incomplete]" if j["incomplete"] else "")
+        print(f"  {j['id']}  {packet.shown(j['title']) or j['url']}" + ("  [incomplete]" if j["incomplete"] else "")
               + ("  [back from parking]" if j.get("due") else "") + (f"  [{j['problem']}]" if j["problem"] else ""))
     if d.get("app_problem"):
         print(f"\nPhone app: {d['app_problem']}")
@@ -128,10 +107,11 @@ def _main(args: list[str]):
         defaults = "--defaults" in args
         if defaults:
             args.remove("--defaults")
-        answers = {k: _option(args, f"--{k}") for k in ("captures", "ending", "handoff", "media", "signin")}
+        answers = {k: _option(args, f"--{k}") for k in ("use", "captures", "ending", "handoff", "media", "signin")}
         answers = {k: v for k, v in answers.items() if v}
         _no_more(args)
         bad = [f"--{k} {v}" for k, v, ok in (
+            ("use", answers.get("use"), config.USES),
             ("ending", answers.get("ending"), ("session", "agent")), ("media", answers.get("media"), ("frames", "all", "none")),
             ("signin", answers.get("signin"), ("yes", "no"))) if v and v not in ok]
         if bad:
@@ -184,8 +164,9 @@ def _main(args: list[str]):
             die(f"Not understood: {note}\nNothing was run. See {COMMAND} --help")
         job, new = engine.add(url, note)
         if not new:
-            v = f", verdict: {job['verdict']}" if job["verdict"] != "new" else ""
-            return print(f"Already here: {job['title'] or job['url']} ({job['state']}{v})")
+            where = {"ready": "in progress", "capturing": "in progress", "failed": "failed"}.get(job["state"])
+            return print(f"Already here: {packet.shown(job['title']) or job['url']} "
+                         f"({where or packet.decision_word(job).lower()})")
         from . import server
         if server.running():
             if _wake(server):
@@ -205,7 +186,7 @@ def _main(args: list[str]):
         return server.serve()
     if cmd == "--start":
         _no_more(args)
-        return print("Running in the background." if manage.start() else "It did not start; run --diagnose.")
+        return print("Running in the background." if manage.start() else f"It did not start. Run: {COMMAND} --diagnose")
     if cmd == "--run":
         _no_more(args)
         results: list[str] = []
@@ -221,9 +202,10 @@ def _main(args: list[str]):
         engine.read_verdicts(cfg)
         if not engine.waiting(store.read()):
             return print("Nothing is waiting to be decided.")
-        out, n, left = review_file(cfg)
-        print(f"{n} capture(s) written to\n  {out}" + (f"\n{left} more wait after these; run --review again later." if left else "")
-              + "\nAdd that file to a new chat and say: follow the instruction in this file.")
+        out, n, left = manage.review_file(cfg)
+        print(f"{n} {'capture' if n == 1 else 'captures'} written to\n  {out}"
+              + (f"\n{left} more wait after these; run --review again later." if left else "")
+              + "\nAdd that file to a new chat and say: Follow the instruction in this file.")
         return
     if cmd == "--verdict":
         to, until = _option(args, "--to"), _option(args, "--until")
@@ -260,7 +242,7 @@ def _main(args: list[str]):
 
 
 def _wake(server) -> bool:
-    """Nudge the running service. The item is already safe in the queue, so a miss costs two minutes at most."""
+    """Nudge the running service. The capture is already safe in the queue, so a miss costs two minutes at most."""
     try:
         server.tell("/api/retry", {})
     except Exception:

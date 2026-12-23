@@ -10,7 +10,7 @@ import re
 import urllib.parse
 from pathlib import Path
 
-from . import packet, store
+from . import look, packet, store
 from .config import Config
 
 READ_DIR = "_read"
@@ -24,6 +24,8 @@ body{margin:0;background:var(--porc);color:var(--ink);
 font:16px/1.6 "IBM Plex Sans","IBM Plex Sans Arabic","Segoe UI",Roboto,Arial,sans-serif}
 header{background:var(--ox);color:var(--bone);padding:20px}
 header h1{margin:0;font:700 24px/1.15 Kufam,"Arial Narrow",Arial,sans-serif;overflow-wrap:anywhere}
+.top{display:flex;align-items:flex-start;gap:12px}
+.mark{display:block;flex:none}
 header p{margin:6px 0 0;color:#CDBAB0;font-size:14px;overflow-wrap:anywhere}
 header a{color:var(--bone)}
 main{max-width:760px;margin:0 auto;padding:8px 16px 40px}
@@ -40,8 +42,8 @@ a{color:var(--garnet)}
 footer{color:var(--muted);font-size:13px;margin-top:28px}
 """
 
-# Images only from the folder beside this page; no scripts, no styles from elsewhere, no requests.
-CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:"
+# Images only from the folder beside this page, fonts only from inside it; no scripts, no styles from elsewhere, no requests.
+CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src data:"
 
 
 def _e(s: str) -> str:
@@ -55,18 +57,28 @@ def _link(url: str, label: str = "") -> str:
     return _e(label or u)
 
 
-def _image(rel: str) -> str:
-    """Only stills SMS kept in _media, addressed from the _read folder; anything else is dropped."""
+def _still(rel: str) -> str:
+    """The path of a still SMS kept in _media, or empty for anything else."""
     rel = urllib.parse.unquote(rel)
-    if not rel.startswith("_media/") or ".." in rel.split("/") or not rel.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-        return ""
-    return f'<img src="{_e(urllib.parse.quote("../" + rel))}" alt="" loading="lazy">'
+    ok = rel.startswith("_media/") and ".." not in re.split(r"[/\\]", rel) and rel.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+    return rel if ok else ""
 
 
-def body_html(body: str) -> str:
+STILL = re.compile(r"!\[\]\(([^)\s]+)\)")
+
+
+def stills(text: str) -> list[str]:
+    """The stills a capture shows, in order: the local page serves them by number, never by name."""
+    parts = packet.split(text)
+    found = (STILL.fullmatch(x.strip()) for x in (parts[1] if parts else "").split("\n"))
+    return [rel for rel in (_still(m.group(1)) for m in found if m) if rel]
+
+
+def body_html(body: str, served: str = "") -> str:
     """The packet's text below its fields, as HTML. Lines that start with > came from the internet:
-    they are joined into a block and shown as text only."""
-    out, quote, stills = [], [], []
+    they are joined into a block and shown as text only. served: the address on the local page that
+    the stills hang under; empty for the file in the captures folder."""
+    out, quote, stills, n = [], [], [], 0
 
     def flush():
         if quote:
@@ -83,17 +95,19 @@ def body_html(body: str) -> str:
                 flush()
             quote.append(line[2:] if line.startswith("> ") else line[1:])
             continue
-        m = re.fullmatch(r"!\[\]\(([^)\s]+)\)", line.strip())
+        m = STILL.fullmatch(line.strip())
         if m:
             if quote:
                 flush()
-            img = _image(m.group(1))
-            if img:
-                stills.append(img)
+            rel = _still(m.group(1))
+            if rel:
+                src = f"{served}/{n}" if served else urllib.parse.quote("../" + rel)
+                stills.append(f'<img src="{_e(src)}" alt="" loading="lazy">')
+                n += 1
             continue
         flush()
         s = line.strip()
-        if not s or s == "---":
+        if not s or s == "---" or s == packet.FOOTER:       # the footer has the maker's line
             continue
         if s.startswith("# "):
             continue                                    # the title is in the header
@@ -104,7 +118,7 @@ def body_html(body: str) -> str:
             m = re.fullmatch(r"\[([^\]]*)\]\(([^)\s]+)\)", item)
             if m:                                       # a kept video or file beside the stills
                 rel = urllib.parse.unquote(m.group(2))
-                ok = rel.startswith("_media/") and ".." not in rel.split("/")
+                ok = not served and rel.startswith("_media/") and ".." not in re.split(r"[/\\]", rel)
                 item_html = f'<a href="{_e(urllib.parse.quote("../" + rel))}">{_e(m.group(1))}</a>' if ok else _e(m.group(1))
             else:
                 item_html = _e(item)
@@ -112,6 +126,8 @@ def body_html(body: str) -> str:
                 out[-1] = out[-1][:-5] + f"<li dir=\"auto\">{item_html}</li></ul>"
             else:
                 out.append(f'<ul><li dir="auto">{item_html}</li></ul>')
+        elif s.startswith("*Everything quoted below"):      # that wording is for the AI; here there are boxes
+            out.append('<p class="note">Everything in the boxes came from the original post.</p>')
         elif s.startswith("*") and s.endswith("*") and not s.startswith("**"):
             out.append(f'<p class="note">{_e(s.strip("*"))}</p>')
         else:
@@ -120,12 +136,13 @@ def body_html(body: str) -> str:
     return "\n".join(out)
 
 
-def render(text: str) -> str:
+def render(text: str, served: str = "") -> str:
+    """served: this page's address on the local page (/read/<key>); empty for the file people keep."""
     f = packet.fields(text)
     parts = packet.split(text)
     body = parts[1] if parts else ""
-    title = packet.headline(str(f.get("title", "")), "") or packet.one_line(re.search(r"^# (.*)$", body, re.M).group(1)
-                                                                           if re.search(r"^# (.*)$", body, re.M) else "")
+    title = packet.shown(packet.headline(str(f.get("title", "")), "") or packet.one_line(re.search(r"^# (.*)$", body, re.M).group(1)
+                                                                           if re.search(r"^# (.*)$", body, re.M) else ""))
     src = SOURCES.get(str(f.get("source", "")), str(f.get("source", "")))
     meta = " · ".join(x for x in (_e(src), _e(str(f.get("author", ""))),
                                   _e(packet.uk_date(str(f.get("captured", ""))))) if x)
@@ -135,12 +152,12 @@ def render(text: str) -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{CSP}">
 <meta name="referrer" content="no-referrer">
-<title>{_e(title or 'Capture')}</title><style>{STYLE}</style></head><body>
-<header><h1 dir="auto">{_e(title or 'Capture')}</h1><p>{meta}{' · ' if meta else ''}{original}</p></header>
+<title>{_e(title or 'Capture')}</title>{look.icon()}<style>{look.fonts()}{STYLE}</style></head><body>
+<header><div class="top">{look.mark()}<h1 dir="auto">{_e(title or 'Capture')}</h1></div><p>{meta}{' · ' if meta else ''}{original}</p></header>
 <main>
-{body_html(body)}
+{body_html(body, served)}
 <footer>Captured with Social Media Salvager. This page reads nothing from the internet; the links open the original post.
-<a href="../../history.html">All captures</a></footer>
+<a href="{'/' if served else '../../history.html'}">All captures</a>. {look.MADE_BY}</footer>
 </main></body></html>
 """
 
@@ -170,7 +187,11 @@ def write(cfg: Config, packet_name: str) -> Path | None:
 
 
 def write_missing(cfg: Config, names: list[str]):
-    """Readable pages for packets that have none yet (captures made before this version)."""
+    """Readable pages for captures that have none yet, and for all of them after a change of look."""
+    mark = store.state_dir() / "reading-look"
+    old = not mark.exists() or mark.read_text(encoding="utf-8") != look.LOOK
     for n in names:
-        if n and not path_for(cfg, n).exists():
+        if n and (old or not path_for(cfg, n).exists()):
             write(cfg, n)
+    if old:
+        store.write_text(mark, look.LOOK)

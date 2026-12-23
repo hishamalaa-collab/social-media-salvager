@@ -1,7 +1,7 @@
 [project]
 name = "social-media-salvager"
 version = "1.0.0"
-description = "Capture a saved post into one clean packet, then decide what it is worth: adopt, park or drop."
+description = "Capture once. Decide what it's worth."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "MIT"

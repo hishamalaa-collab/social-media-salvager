@@ -22,7 +22,7 @@ SMS now checks that list every two minutes while it runs. Your sign-in stays on 
 
 ## Each time, on your phone
 
-1. In TikTok, Instagram, YouTube, X, LinkedIn or your browser, tap **Share**, then **TickTick**. (On iPhone, if TickTick is not in the row, scroll to the end, tap **More** or **Edit Actions**, and switch it on.)
+1. In TikTok, Instagram, YouTube, X, LinkedIn or your browser, tap **Share**, then **TickTick**. (On iPhone, if TickTick is not in the row, scroll to the end, tap **More** or **Edit Actions**, and switch it on.) TikTok and some other apps open their own share panel first: tap **Other** (or **More**) there to reach the phone's share sheet, then **TickTick**.
 2. Pick the **SMS saves** list.
 3. In the task's description, write why you saved it. That note is what the capture is weighed against later.
 4. Save.

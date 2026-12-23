@@ -68,12 +68,18 @@ def _local(rel: str) -> str:
 
 
 def _made(cfg: Config | None, name: str) -> str:
-    """The file a session made, as a link when it is in the adopted folder (or the captures folder)."""
+    """The file a session made, as a link when it is really there: in the adopted folder, or a
+    path inside the captures folder such as adopted/a-skill/SKILL.md. Anything else is text."""
     name = one_line(name)
-    if cfg is not None and name and "/" not in name.strip("/") and "\\" not in name and ".." not in name:
-        for rel in (f"adopted/{name}", name):
-            if (cfg.captures_root / rel).is_file():
-                return f'<a href="{_local(rel)}">{_e(name)}</a>'
+    rel = name.replace("\\", "/").lstrip("./")
+    if cfg is not None and rel and ".." not in rel.split("/") and ":" not in rel:
+        for cand in (f"adopted/{rel}", rel):
+            p = cfg.captures_root / cand
+            try:
+                if p.is_file() and p.resolve().is_relative_to(cfg.captures_root.resolve()):
+                    return f'<a href="{_local(cand)}">{_e(name)}</a>'
+            except OSError:
+                pass
     return _e(name)
 
 

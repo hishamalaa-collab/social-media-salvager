@@ -758,6 +758,13 @@ class TTShape(Base):
                       "Waiting to be decided", "In progress", "Failed", "the post is private or needs a login",
                       "Why you shared it: still going", "1 waiting to be decided", "Read the capture"):
             self.assertIn(words, page)
+        (self.cfg.captures_root / "adopted" / "a-skill").mkdir()
+        (self.cfg.captures_root / "adopted" / "a-skill" / "SKILL.md").write_text("x", encoding="utf-8")
+        engine.give_verdict(self.cfg, jobs[0]["key"], "adopt", "useful", to="adopted/a-skill/SKILL.md")
+        engine.give_verdict(self.cfg, jobs[5]["key"], "adopt", "x", to="../../secret.txt")
+        page = (self.cfg.captures_root / "history.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="adopted/a-skill/SKILL.md">', page)
+        self.assertNotIn('href="../../secret', page)
         rel = re.search(r'href="(captures/_read/[^"]+)"', page).group(1)
         self.assertTrue((self.cfg.captures_root / rel).is_file())
 

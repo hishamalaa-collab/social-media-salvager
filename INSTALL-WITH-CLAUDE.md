@@ -61,18 +61,19 @@ The installer also prints this path on its last line. Below, `SMS` stands for th
 Ask these one at a time, with the suggestion in brackets:
 
 1. **Where should your captures land?** [`Social Media Salvager` in their home folder.]
-2. **Who goes through the captures with you?** [a session] A chat or coding session they open when they want (Claude, ChatGPT, Claude Code, Codex, Antigravity), or their own always-on agent that watches a folder. For an agent, also ask which folder it watches.
-3. **What should be kept beside the text?** [a few stills] A few stills from each video, the stills and the whole video file (much more space), or text only.
-4. **Start checking by itself at sign-in?** [yes]
-5. **Do you want to send posts from your phone?** [yes] The phone route is TickTick, a free to-do app, with about five minutes of setup. Without it, they paste links into their SMS page on this computer.
+2. **What should be kept beside the text?** [a few stills] A few stills from each video, the stills and the whole video file (much more space), or text only.
+3. **Start checking by itself at sign-in?** [yes]
+4. **Do you want to send posts from your phone?** [yes] The phone route is TickTick, a free to-do app, with about five minutes of setup. Without it, they paste links into their SMS page on this computer.
 
-Then record the first four in one go, with the real folder paths in quotes:
+Do not ask who will go through the captures: every capture can be read, taken to any AI session or handed to an agent, and nothing is chosen now.
+
+Then record the first three in one go, with the real folder path in quotes:
 
 ```
-SMS --setup --captures "<folder>" --ending session --media frames --signin yes
+SMS --setup --captures "<folder>" --media frames --signin yes
 ```
 
-For an agent: `--ending agent --handoff "<the folder it watches>"`. This makes the captures folder they chose, and no other.
+This makes the captures folder they chose, and no other, with both runbooks in it.
 
 Then start SMS and open its page:
 
@@ -100,32 +101,22 @@ SMS "<the link>" "<why they saved it>"
 
 SMS is running, so the capture goes into its queue and the page shows it going through. A video takes about as long as it plays. Check with `SMS --status` every minute or so until it is no longer capturing.
 
-- **If it is captured,** go on to step 6.
+- **If it is captured,** go on to step 6. SMS ends a capture with one line, such as `1 in, 1 filed, 0 failed`, and how many wait to be decided.
 - **If it failed,** `SMS --status` gives the reason. Read it to them in plain words and offer to try another public link.
 
 If they set up TickTick, ask them to share one post to their SMS saves list from the phone, with a line on why in the description. Wait two or three minutes, then check `SMS --status` and the page: the post should be there, and the task ticked in TickTick. Do not use `--run` for this check, because it would hide an SMS that is not running.
 
-## Step 6: the first verdict, together
+## Step 6: show them the result
 
-This is what SMS is for, so do not skip it. Open `SESSION-INSTRUCTION.md` in their captures folder and follow its rules for this one capture: open the packet (the newest file in the `captures` folder, or the one `SMS --status` names), then go through it with them:
+Open the capture for them: their page shows it under "Waiting to be decided", with **Read the capture**, and `history.html` in their captures folder links to the same readable page. Point out what SMS got (the caption, what was said, the words on screen, the links and the stills) and anything it names as missing.
 
-1. What it is, in two or three lines.
-2. Is it real? What holds up, what does not, what you cannot tell.
-3. Is it useful to them? Weigh it against why they saved it.
-4. Ask for their verdict, **adopt, park or drop**, with your recommendation and the reason for it. Ask for what is missing: what it becomes and where for adopt, why and what brings it back for park, why for drop.
+Then name the three ways to use a capture, and stop:
 
-The verdict is theirs. Never choose for them and never record one they have not given. When they have given it, record it:
+1. **Read it**, on the page or in `history.html`. It opens with SMS closed.
+2. **Take it to any AI session:** open Claude Code, Codex or another assistant in the captures folder and say "Let's go through my captures". For a chat that cannot open folders, `social-media-salvager --review` writes `review.md` to add to it.
+3. **Hand it to an always-on agent:** point it at `AGENT-INSTRUCTION.md` in the captures folder.
 
-```
-SMS --verdict <ID> adopt "why" --to "what it becomes and where it goes"
-SMS --verdict <ID> park "why" --until "a date, a project or an event"
-SMS --verdict <ID> drop "why"
-```
-
-Then show them that it is recorded: the page, or `history.html` in their captures folder, now shows it with its verdict.
-
-- **If they do not want to decide yet,** record nothing. The capture stays waiting for them, on the page and in any later session.
-- **If they chose their own always-on agent,** first agree who goes through this first capture: the two of you now, or their agent later. If it is the agent, stop here and leave the packet to it. Never write the agent's acknowledgment (`ack:`) yourself, and never record a verdict for the agent.
+Do not ask for a decision and do not record one. If they want to decide now, the five boxes on the page do it in one tap: adopt, adopt with a fix, adopt as reference, park or drop.
 
 ## Step 7: finish
 
@@ -134,5 +125,6 @@ Leave the SMS page open. Tell them, in a few lines:
 - Their page: `social-media-salvager` in any new terminal. SMS keeps running in the background.
 - How to share from the phone: [docs/PHONE.md](docs/PHONE.md).
 - Their history: `history.html` in the captures folder.
-- To decide on what is waiting next time: open a session in the captures folder and say "go through my captures" (see [docs/SESSION-SETUP.md](docs/SESSION-SETUP.md)), or use their agent.
+- To go through what is waiting: open a session in the captures folder and say "Let's go through my captures" (see [docs/SESSION-SETUP.md](docs/SESSION-SETUP.md)), or use their agent.
+- To check by hand instead of in the background: `social-media-salvager --run`.
 - To remove everything: `social-media-salvager --uninstall`. It asks whether the captures stay.

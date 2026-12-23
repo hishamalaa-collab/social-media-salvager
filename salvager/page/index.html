@@ -44,22 +44,26 @@ button:disabled{opacity:.55;cursor:default}
 .say{min-height:24px;margin-top:8px}
 .bad{color:var(--negative);font-weight:600}
 
-/* the decision: the one gold moment on the page */
-.decide{position:relative;background:var(--oxblood);color:var(--bone);padding:28px 30px 30px}
-.decide::after{content:"";position:absolute;top:0;right:0;width:34px;height:34px;border-top:5px solid var(--gold);border-right:5px solid var(--gold)}
-.decide .tag{color:var(--gold);font-weight:600;font-size:17px}
-.decide h3{color:var(--bone);font-size:26px;margin:8px 34px 8px 0;overflow-wrap:anywhere}
-.decide .meta,.decide .none{color:var(--dust)}
-.decide a,.decide button.link{color:var(--bone)}
-.decide .why{margin:14px 0 4px}
-.decide .chip{background:var(--stone3);color:var(--ink)}
-.decide :focus-visible{outline-color:var(--bone)}
-.choices{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.choices button{background:transparent;color:var(--bone);border-color:var(--dust)}
-.choices button[aria-pressed=true]{background:var(--bone);color:var(--oxblood);border-color:var(--bone)}
-.form{display:grid;gap:12px;margin-top:16px}
-.form button{justify-self:start;background:var(--bone);color:var(--oxblood);border-color:var(--bone)}
-.decide .bad{color:var(--bone);text-decoration:underline}
+/* a capture and its five boxes */
+.card{background:#fff;border:1px solid var(--hairline);padding:18px 20px;margin:0 0 12px}
+.card h3{font-size:20px;margin:0 0 4px;overflow-wrap:anywhere}
+.card .meta{color:var(--muted);font-size:15px}
+.card .why{margin:8px 0 2px}
+.card .none{color:var(--muted)}
+.boxes{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.boxes button{padding:9px 14px}
+.boxes button[aria-pressed=true]{background:var(--oxblood);color:var(--bone)}
+.done{margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline)}
+.done .rec{font-weight:600}
+.line{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-top:8px}
+.line button{height:43px}
+.hint{color:var(--muted);font-size:15px;margin-top:6px}
+.ways{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:8px}
+.ways div{background:var(--stone1);padding:14px 16px}
+.ways b{display:block;color:var(--oxblood);margin-bottom:4px}
+.ways p{font-size:15px}
+code{font:500 14px/1.4 ui-monospace,Consolas,monospace;background:#fff;padding:1px 4px;overflow-wrap:anywhere}
+.wait{font-weight:600;color:var(--oxblood)}
 .chip{display:inline-block;background:var(--stone1);border-radius:4px;padding:1px 8px;font-size:14px;font-weight:600;margin-left:8px;white-space:nowrap}
 
 ul{list-style:none;margin:0;padding:0}
@@ -78,13 +82,13 @@ details button{margin-top:10px}
 footer{margin-top:56px;padding-bottom:40px;color:var(--muted);font-size:15px}
 footer p{overflow-wrap:anywhere}
 [hidden]{display:none!important}
-@media(max-width:720px){h1{font-size:25px}.add{grid-template-columns:1fr}.decide{padding:24px 20px}li{flex-direction:column;gap:4px}}
+@media(max-width:720px){h1{font-size:25px}.add{grid-template-columns:1fr}.ways{grid-template-columns:1fr}.card{padding:16px}.line{grid-template-columns:1fr}li{flex-direction:column;gap:4px}}
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><a href="https://www.linkedin.com/in/hishamalaaedin" target="_blank" rel="noopener noreferrer" title="Made by Hisham Alaaedin"><img src="/ha-mark.svg" width="32" height="32" alt="Hisham Alaaedin on LinkedIn"></a><h1>Social Media Salvager</h1></div>
-  <p class="sub">Capture once, then decide what it is worth.</p>
+  <p class="sub">Captures quietly. Read it, take it to any AI session, or hand it to your agent.</p>
   <form class="add" id="add">
     <div><label for="link">Link</label><input id="link" required autocomplete="off" placeholder="https://"></div>
     <div><label for="note">Why are you saving it?</label><input id="note" autocomplete="off" dir="auto"></div>
@@ -94,16 +98,22 @@ footer p{overflow-wrap:anywhere}
   <div class="counts" id="counts" aria-label="Captures by state"></div>
 </header>
 <main>
-  <h2 id="qh">Waiting for your verdict</h2>
-  <section id="decision" aria-labelledby="qh"></section>
-  <ul id="queue"></ul>
+  <h2>Three ways to use a capture</h2>
+  <div class="ways">
+    <div><b>Read it</b><p>Open "Read the capture" on any item here, or <code>history.html</code> in your captures folder. It opens with SMS closed.</p></div>
+    <div><b>Take it to any AI session</b><p>Open Claude Code, Codex or another assistant in your captures folder and say "Let's go through my captures". For a chat that cannot open folders, run <code>social-media-salvager --review</code> and add <code>review.md</code>.</p></div>
+    <div><b>Hand it to your agent</b><p>Point your always-on agent at <code>AGENT-INSTRUCTION.md</code> in your captures folder.</p></div>
+  </div>
+  <h2 id="qh">Waiting to be decided <span class="wait" id="waitN"></span></h2>
+  <p class="hint">Nothing needs deciding now. When you do decide, one tap records it, and you can change it later.</p>
+  <section id="queue" aria-labelledby="qh"></section>
   <section id="activeBox" hidden><h2>In progress</h2><ul id="active"></ul></section>
   <section id="failedBox" hidden><h2>Failed</h2><ul id="failed"></ul></section>
-  <section id="recentBox" hidden><h2>Recent captures</h2><ul id="recent"></ul></section>
+  <section id="decidedBox" hidden><h2>Decided</h2><section id="decided"></section></section>
   <details>
-    <summary>Paste verdicts from a chat</summary>
-    <p>If your chat cannot open folders, it ends with a few lines such as: youtube:abc123 | drop | - | reason. Paste them here.</p>
-    <label for="lines">Verdict lines</label>
+    <summary>Paste decisions from a chat</summary>
+    <p>A chat that cannot open folders ends with a few lines such as: youtube:abc123 | adopt as reference | my workshop | why. Paste them here.</p>
+    <label for="lines">Decision lines</label>
     <textarea id="lines" rows="5"></textarea>
     <button id="paste" type="button">Record them</button>
     <p class="say" id="pasted" role="status"></p>
@@ -133,67 +143,85 @@ function source(j){const s=SOURCE[j.source]||j.source;
   return /^https?:\/\//i.test(j.url)?el("a",{href:j.url,target:"_blank",rel:"noopener noreferrer"},s):s}
 const incomplete=j=>j.incomplete?el("span",{className:"chip",title:"Missing: "+(j.missing||[]).join(", ")},"Incomplete"):"";
 
-let chosen=null, shown="", data=null;
-function decision(j){
-  const open=el("pre",{hidden:true,tabIndex:0}), form=el("form",{className:"form",hidden:true}), err=el("p",{className:"bad",role:"alert"});
-  const read=el("button",{type:"button",className:"link",onclick:async()=>{
+let data=null, tapped=null;       // tapped: the capture just decided here, kept open for its line
+const BOXES=[["adopt","Adopt"],["fix","Adopt with a fix"],["reference","Adopt as reference"],["park","Park"],["drop","Drop"]];
+const LINE={fix:"What needs to change?",reference:"For which project or purpose?",park:"What brings it back?",drop:"Why?"};
+const WORD={use:"Adopted",fix:"Adopted with a fix",reference:"Adopted as reference"};
+const boxOf=j=>j.verdict==="adopt"?(j.adopt_as==="fix"||j.adopt_as==="reference"?j.adopt_as:"adopt"):j.verdict;
+const decided=j=>j.verdict==="adopt"?WORD[j.adopt_as]||"Adopted":VERDICT[j.verdict]||"";
+const lineOf=(j,b)=>b==="reference"?j.adopted_to:b==="park"?j.park_until:b==="adopt"?"":j.verdict_reason;
+function made(j){if(j.verdict!=="adopt")return"";if(j.adopt_as==="reference")return j.adopted_to?"For: "+j.adopted_to:"";
+  return j.adopted_to?"Made: "+j.adopted_to:"Nothing made yet"}
+function readToggle(j){
+  const open=el("pre",{hidden:true,tabIndex:0});
+  const b=el("button",{type:"button",className:"link",onclick:async()=>{
     if(open.hidden&&!open.textContent)try{const r=await fetch("/api/packet/"+encodeURIComponent(j.key));const d=await r.json();open.textContent=d.text||d.error}catch{open.textContent="The service has stopped."}
-    open.hidden=!open.hidden;read.textContent=open.hidden?"Read the capture":"Close the capture"}},"Read the capture");
-  let verdict="";
-  const extra=el("input",{id:"extra",dir:"auto"}), extraLabel=el("label",{htmlFor:"extra"}), extraBox=el("div",{},extraLabel,extra);
-  const reason=el("input",{id:"reason",required:true,dir:"auto"}), reasonLabel=el("label",{htmlFor:"reason"},"Why?");
-  form.append(extraBox,el("div",{},reasonLabel,reason),el("button",{},"Record my verdict"),err);
-  const choice=(v,text)=>{const b=el("button",{type:"button",onclick:()=>{verdict=v;form.hidden=false;
-      for(const x of b.parentNode.children)x.setAttribute("aria-pressed",x===b);
-      extraBox.hidden=v==="drop";extra.required=v!=="drop";
-      extraLabel.textContent=v==="adopt"?"What does it become, and where does it go?":"What brings it back? A date, a project or an event";
-      (v==="drop"?reason:extra).focus()}},text);b.setAttribute("aria-pressed","false");return b};
-  form.onsubmit=async e=>{e.preventDefault();err.textContent="";
-    try{await post("/api/verdict",{key:j.key,verdict,reason:reason.value,to:extra.value,until:extra.value});chosen=null;shown="";await refresh()}
-    catch(x){err.textContent=x.message}};
-  return el("div",{className:"decide"},
-    el("p",{className:"tag"},j.due?"Back from parking: your verdict":"Your verdict"),
+    open.hidden=!open.hidden;b.textContent=open.hidden?"Read the capture":"Close the capture"}},"Read the capture");
+  return[b,open]}
+function card(j,changing){
+  const err=el("p",{className:"bad",role:"alert"});
+  const cur=j.verdict&&j.verdict!=="new"&&!j.due?boxOf(j):"";
+  const done=el("div",{className:"done",hidden:!cur||!(changing||tapped===j.key)});
+  function showDone(b){
+    const rec=el("p",{className:"rec"},"Recorded: "+decided(j)+(j.verdict_date?"":"")+". You can change it any time.");
+    const kids=[rec];
+    if(LINE[b]){const id="line-"+j.key, input=el("input",{id,dir:"auto",value:lineOf(j,b)||""});
+      const save=el("button",{type:"button",onclick:async()=>{err.textContent="";
+        try{await post("/api/decide",{key:j.key,box:b,line:input.value});save.textContent="Saved";tapped=null;last="";await refresh()}catch(x){err.textContent=x.message}}},"Save");
+      kids.push(el("div",{className:"line"},el("div",{},el("label",{htmlFor:id},LINE[b]+" (optional)"),input),save));
+      if(b==="park")kids.push(el("p",{className:"hint"},"Only a date, written as DD/MM/YYYY, brings it back by itself. A project or an event does not."))}
+    const m=made(j);if(m)kids.push(el("p",{className:"hint",dir:"auto"},m));
+    kids.push(el("button",{type:"button",className:"link",onclick:()=>{tapped=null;last="";refresh()}},"Done"));
+    done.replaceChildren(...kids,err);done.hidden=false}
+  const boxes=el("div",{className:"boxes",role:"group","aria-label":"Decide"},...BOXES.map(([b,t])=>{
+    const btn=el("button",{type:"button",onclick:async()=>{err.textContent="";
+      try{await post("/api/decide",{key:j.key,box:b,line:""});tapped=j.key;last="";await refresh()}catch(x){err.textContent=x.message}}},t);
+    btn.setAttribute("aria-pressed",String(cur===b));return btn}));
+  if(cur&&(changing||tapped===j.key))showDone(cur);
+  const [rb,rp]=readToggle(j);
+  return el("article",{className:"card","data-key":j.key},
+    j.due?el("p",{className:"meta"},`Back from parking: you parked it until ${j.park_until}`):"",
     el("h3",{dir:"auto"},title(j)),
     el("p",{className:"meta"},source(j),j.author?" · "+j.author:""," · "+when(j),incomplete(j)),
-    j.incomplete?el("p",{className:"meta"},"Missing: "+j.missing.join(", ")):"",
-    j.problem?el("p",{className:"meta"},"Note: "+j.problem):"",
-    el("p",{className:"why",dir:"auto"},j.note?"Why you saved it: "+j.note:el("span",{className:"none"},"You left no note when you saved it.")),
-    j.due?el("p",{className:"why",dir:"auto"},`You parked it until ${j.park_until}: ${j.verdict_reason}`):"",
-    read,open,
-    el("div",{className:"choices",role:"group","aria-label":"Verdict"},choice("adopt","Adopt: put it to use"),choice("park","Park: keep it for later"),choice("drop","Drop: let it go")),
-    form)}
+    j.incomplete?el("p",{className:"meta"},"Missing: "+(j.missing||[]).join(", ")):"",
+    el("p",{className:"why",dir:"auto"},j.note?"Why you shared it: "+j.note:el("span",{className:"none"},"You left no note when you shared it.")),
+    rb,rp,boxes,done,err)}
 function row(j,right,small){return el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),incomplete(j),small?el("small",{dir:"auto"},small):""),right)}
-function outcome(j){
-  if(VERDICT[j.verdict])return`${VERDICT[j.verdict]}${j.adopted_to?": "+j.adopted_to:j.park_until?" until "+j.park_until:""}. ${j.verdict_reason}`;
-  return j.problem||(j.state==="captured"?"Waiting for your agent to pick it up":j.ack?`Your agent: ${j.ack}`:"Waiting for your verdict")}
+function busy(){const a=document.activeElement;return a&&a.tagName==="INPUT"&&a.closest("#queue,#decided")&&a.value!==a.defaultValue}
 
 function draw(){
   const d=data;
   $("folder").textContent=d.folder;$("version").textContent=d.version;
-  $("counts").replaceChildren(...Object.entries(STATE).map(([k,t])=>el("div",{},el("b",{},String(d.counts[k])),el("span",{},t))));
-  const now=d.queue.find(j=>j.key===chosen)||d.queue[0];
-  const mark=now?now.key+now.state+now.problem+now.due:"none";
-  if(mark!==shown){shown=mark;                      // leave a half-filled form alone
-    $("decision").replaceChildren(now?decision(now):el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to TickTick."))}
-  $("queue").replaceChildren(...d.queue.filter(j=>j!==now).map(j=>row(j,
-    el("span",{className:"acts"},el("button",{className:"link",onclick:()=>{chosen=j.key;draw();$("qh").scrollIntoView()}},"Decide this one")),j.note)));
+  $("counts").replaceChildren(el("div",{},el("b",{},String(d.waiting)),el("span",{},"Waiting to be decided")),
+    ...Object.entries(STATE).map(([k,t])=>el("div",{},el("b",{},String(d.counts[k])),el("span",{},t))));
+  $("waitN").textContent=`(${d.waiting})`;
+  if(busy())return;                                   // leave a line being typed alone
+  const just=tapped&&d.decided.find(j=>j.key===tapped);
+  const q=[...(just?[just]:[]),...d.queue];
+  $("queue").replaceChildren(...(q.length?q.map(j=>card(j,false)):[el("p",{className:"empty"},"Nothing is waiting. Save a link above, or share one from your phone to TickTick.")]));
   const fill=(id,list,f)=>{$(id+"Box").hidden=!list.length;$(id).replaceChildren(...list.map(f))};
   fill("active",d.active,j=>row(j,el("span",{className:"d"},STATE[j.state]),j.note));
   fill("failed",d.failed,j=>row(j,el("span",{className:"acts"},
     el("button",{className:"link",onclick:()=>post("/api/retry",{key:j.key}).then(refresh)},"Try again"),
     el("button",{className:"link",onclick:()=>post("/api/dismiss",{key:j.key}).then(refresh)},"Take off the list")),
     j.reason+(j.next_try?". It will be tried again by itself":"")));
-  fill("recent",d.recent,j=>row(j,el("span",{className:"d"},`${SOURCE[j.source]||j.source} · ${STATE[j.state]} · ${when(j)}`),outcome(j)))}
+  const rest=d.decided.filter(j=>j.key!==tapped);
+  $("decidedBox").hidden=!rest.length;
+  $("decided").replaceChildren(...rest.map(j=>{const box=el("div",{});
+    const summary=el("li",{},el("div",{className:"t"},el("span",{dir:"auto"},title(j)),
+      el("small",{dir:"auto"},[decided(j),j.verdict_date?j.verdict_date.split("-").reverse().join("/"):"",boxOf(j)==="reference"?"":lineOf(j,boxOf(j))||"",made(j)].filter(Boolean).join(" · "))),
+      el("span",{className:"acts"},el("button",{className:"link",onclick:()=>{box.replaceChildren(card(j,true))}},"Change")));
+    box.append(el("ul",{},summary));return box}))}
 let last="";
 async function refresh(){
   try{const t=await(await fetch("/api/status")).text();if($("say").dataset.off){$("say").textContent="";delete $("say").dataset.off}
-    if(t===last&&shown)return;last=t;data=JSON.parse(t);draw()}
+    if(t===last)return;last=t;data=JSON.parse(t);draw()}
   catch{$("say").textContent="SMS has stopped. Start it again with: social-media-salvager";$("say").className="say bad";$("say").dataset.off=1}}
 $("add").onsubmit=async e=>{e.preventDefault();$("say").className="say";
   try{const r=await post("/api/add",{link:$("link").value,note:$("note").value});
     $("say").textContent=r.new?"In the queue.":"You already saved this one.";e.target.reset();refresh()}
   catch(x){$("say").textContent=x.message;$("say").className="say bad"}};
-$("paste").onclick=async()=>{try{$("pasted").textContent=(await post("/api/paste",{text:$("lines").value})).lines.join(". ");$("lines").value="";shown="";refresh()}catch(x){$("pasted").textContent=x.message}};
+$("paste").onclick=async()=>{try{$("pasted").textContent=(await post("/api/paste",{text:$("lines").value})).lines.join(". ");$("lines").value="";last="";refresh()}catch(x){$("pasted").textContent=x.message}};
 refresh();setInterval(refresh,2000);
 </script>
 </body>

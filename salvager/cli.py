@@ -7,23 +7,23 @@ from pathlib import Path
 from . import COMMAND, VERSION
 
 HELP = f"""Social Media Salvager {VERSION}
-Capture a saved post, then decide: adopt, park or drop.
+Capture a saved post, quietly. Then read it, take it to any AI session, or hand it to your agent.
 
   {COMMAND}                       open your page and keep checking for new posts
   {COMMAND} <link> ["note"]       capture one link now (put the link in quotes)
+  {COMMAND} --run                 check TickTick and the drop folder once, now, by hand
 
-  --run                  check TickTick and the drop folder once, now
-  --status               what is waiting, in progress or failed
-  --review               write review.md: the waiting captures in one file, for a chat that cannot open folders
-  --verdict ID adopt "reason" --to "what it becomes and where"
-  --verdict ID park  "reason" --until "a date, a project or an event"
-  --verdict ID drop  "reason"
-  --verdicts FILE        record the verdict lines a chat gave you
+  --status               how many wait to be decided, what is in progress or failed
+  --review               write review.md: the runbook and the ten oldest waiting captures, for a chat
+  --verdict ID adopt|fix|reference|park|drop ["line"]
+                         record a decision; the line is optional (what changed, the purpose,
+                         what brings it back, or why)
+  --verdicts FILE        record the decision lines a chat gave you
   --retry [ID]           try failed captures again (all, or one)
   --dismiss ID           take a failed capture off the list
 
-  --setup                change where captures land, the ending, and the rest
-  --setup --captures FOLDER --ending session|agent [--handoff FOLDER] --media frames|all|none --signin yes|no
+  --setup                change where captures land, what is kept, and the rest
+  --setup --captures FOLDER --media frames|all|none --signin yes|no
                          the same answers given at once, without questions (for an AI assistant installing SMS)
   --ticktick             send posts from your phone through TickTick (a guided, five-minute setup)
   --ticktick off         stop reading TickTick; you can still paste links on your page
@@ -33,6 +33,10 @@ Capture a saved post, then decide: adopt, park or drop.
   --diagnose             write a small problem report with no personal content
   --uninstall            remove SMS; you choose whether your captures stay
   --version, --help
+
+Three ways to use a capture: read it on your page or in history.html; open any AI session in
+your captures folder and say "Let's go through my captures"; or point your always-on agent at
+AGENT-INSTRUCTION.md in that folder.
 """
 
 
@@ -58,17 +62,25 @@ def _no_more(args: list[str]):
         die(f"Not understood: {' '.join(args)}\nNothing was run. See {COMMAND} --help")
 
 
-def review_file(cfg) -> Path:
+REVIEW_AT_MOST = 10
+
+
+def review_file(cfg) -> tuple[Path, int, int]:
+    """review.md: the runbook, then the ten oldest captures waiting to be decided.
+    Returns (the file, how many are in it, how many are left after them)."""
     from . import engine, manage, store
-    jobs = engine.waiting(store.read())
-    parts = [manage.instruction("SESSION-INSTRUCTION.md", cfg), f"\n\n# The waiting captures ({len(jobs)})\n"]
+    everything = engine.waiting(store.read())
+    jobs, left = everything[:REVIEW_AT_MOST], max(0, len(everything) - REVIEW_AT_MOST)
+    parts = [manage.instruction("SESSION-INSTRUCTION.md", cfg),
+             f"\n\n# The waiting captures ({len(jobs)} in this file"
+             + (f", {left} more waiting after these)\n" if left else ")\n")]
     for j in jobs:
         p = cfg.packets / j["packet"]
         if p.exists():
             parts.append(f"\n\n<<<<< capture {j['id']} >>>>>\n\n" + p.read_text(encoding="utf-8-sig"))
     out = cfg.captures_root / "review.md"
     store.write_text(out, "".join(parts))
-    return out
+    return out, len(jobs), left
 
 
 def print_status(cfg):
@@ -77,7 +89,7 @@ def print_status(cfg):
     for s in store.STATES:
         print(f"  {s:<10} {sum(j['state'] == s for j in d['jobs'])}")
     q = engine.waiting(d)
-    print(f"\nWaiting for your verdict: {len(q)}")
+    print(f"\n{engine.waiting_line(d)}")
     for j in q:
         print(f"  {j['id']}  {j['title'] or j['url']}" + ("  [incomplete]" if j["incomplete"] else "")
               + ("  [back from parking]" if j.get("due") else "") + (f"  [{j['problem']}]" if j["problem"] else ""))
@@ -111,7 +123,7 @@ def _main(args: list[str]):
     if cmd in ("--version", "-V"):
         return print(VERSION)
 
-    from . import config, engine, manage, sources, store
+    from . import config, engine, manage, packet, sources, store
     if cmd == "--setup":
         defaults = "--defaults" in args
         if defaults:
@@ -176,11 +188,15 @@ def _main(args: list[str]):
             return print(f"Already here: {job['title'] or job['url']} ({job['state']}{v})")
         from . import server
         if server.running():
-            return print("In the queue; the page shows it going through.") if _wake(server) else None
+            if _wake(server):
+                print("In the queue; the page shows it going through. Check with --status.")
+            return
         print("Capturing. A video takes about as long as it plays, sometimes less.")
-        if not engine.run_once(cfg, say=print):
+        results: list[str] = []
+        if not engine.run_once(cfg, say=print, results=results):
             print("In the queue; the run already going will take it.")
-        return
+            return
+        return print("\n".join(engine.summary(results)))
     if cmd == "":
         return manage.open_page()
     if cmd == "--service":
@@ -192,9 +208,10 @@ def _main(args: list[str]):
         return print("Running in the background." if manage.start() else "It did not start; run --diagnose.")
     if cmd == "--run":
         _no_more(args)
-        if not engine.run_once(cfg, say=print):
+        results: list[str] = []
+        if not engine.run_once(cfg, say=print, results=results):
             return print("Another run is already going; it will take what is new.")
-        return print_status(cfg)
+        return print("\n".join(engine.summary(results)))
     if cmd == "--status":
         _no_more(args)
         engine.read_verdicts(cfg)
@@ -202,20 +219,21 @@ def _main(args: list[str]):
     if cmd == "--review":
         _no_more(args)
         engine.read_verdicts(cfg)
-        n = len(engine.waiting(store.read()))
-        if not n:
-            return print("Nothing is waiting for a verdict.")
-        print(f"{n} waiting capture(s) written to\n  {review_file(cfg)}\nAdd that file to a new chat and say: follow the instruction in this file.")
+        if not engine.waiting(store.read()):
+            return print("Nothing is waiting to be decided.")
+        out, n, left = review_file(cfg)
+        print(f"{n} capture(s) written to\n  {out}" + (f"\n{left} more wait after these; run --review again later." if left else "")
+              + "\nAdd that file to a new chat and say: follow the instruction in this file.")
         return
     if cmd == "--verdict":
         to, until = _option(args, "--to"), _option(args, "--until")
-        if len(args) != 3:
-            die(f"--verdict needs an ID, adopt, park or drop, and a reason in quotes. See {COMMAND} --help")
+        if len(args) not in (2, 3):
+            die(f"--verdict needs an ID and adopt, fix, reference, park or drop; a line in quotes is optional. See {COMMAND} --help")
         try:
-            v = engine.give_verdict(cfg, args[0], args[1], args[2], to, until)
+            v = engine.give_verdict(cfg, args[0], args[1], args[2] if len(args) == 3 else "", to, until)
         except ValueError as e:
             die(f"Not recorded: {e}")
-        return print(f"Recorded: {v['verdict']}")
+        return print(f"Recorded: {packet.decision_word(v)}")
     if cmd == "--verdicts":
         if len(args) != 1 or not Path(args[0]).is_file():
             die("--verdicts needs a text file")
@@ -235,8 +253,10 @@ def _main(args: list[str]):
             return print("No failed capture matches.")
         if cmd == "--dismiss":
             return print("Taken off the list.")
-        if not engine.run_once(cfg, say=print):
-            print("In the queue; the run already going will take it.")
+        results: list[str] = []
+        if not engine.run_once(cfg, say=print, results=results):
+            return print("In the queue; the run already going will take it.")
+        print("\n".join(engine.summary(results)))
 
 
 def _wake(server) -> bool:

@@ -1,12 +1,10 @@
 # Social Media Salvager
 
-**Capture once. Your agent or your session catches it. You decide what it's worth.**
+**Capture once, quietly. Then read it, take it to any AI session, or hand it to your agent.**
 
-You save posts and videos that look useful, then never go back to them. Social Media Salvager (SMS) turns each one into a clean text file on your own computer: what was said, shown, written and linked, and where it came from. Then it waits for your verdict:
+You save posts and videos that look useful, then never go back to them. Social Media Salvager (SMS) quietly turns each one into a clean text file on your own computer: what was said, shown, written and linked, and where it came from. It reports what came in, what was filed and what failed, and how many wait to be decided. It never asks you to decide.
 
-- **Adopt:** put it to use now. You say what it becomes and where it goes.
-- **Park:** keep it, with a reason and something that brings it back. If that is a date, it comes back by itself.
-- **Drop:** a gimmick, or not for you. One line on why, and it leaves the queue. The record stays.
+When you do decide, one tap records it: **adopt**, **adopt with a fix**, **adopt as reference**, **park** or **drop**. Parked until a date, it comes back by itself.
 
 It works with TikTok, YouTube, Instagram, Facebook, X, public LinkedIn posts, web pages and screenshots, in English and Arabic.
 
@@ -19,7 +17,7 @@ You need Windows 11 on an Intel or AMD processor, and an internet connection. Yo
 1. On this page, choose **Code**, then **Download ZIP**, and unzip it.
 2. Open Claude Code, Codex or another coding agent in the unzipped folder and say `install SMS`.
 
-It follows [INSTALL-WITH-CLAUDE.md](INSTALL-WITH-CLAUDE.md): it checks what you already have, shows you every part with its download size and space on disk, and waits for your yes. Then it asks the setup questions, starts SMS, does a first capture with you, and goes through it with you until you give your first verdict. A Claude chat on its own cannot open a folder: without a coding agent, install by hand.
+It follows [INSTALL-WITH-CLAUDE.md](INSTALL-WITH-CLAUDE.md): it checks what you already have, shows you every part with its download size and space on disk, and waits for your yes. Then it asks the setup questions, starts SMS, does a first capture with you and shows you the result. A Claude chat on its own cannot open a folder: without a coding agent, install by hand.
 
 ### By hand, with PowerShell
 
@@ -74,25 +72,27 @@ The packet records the depth (`depth: full`), and the instructions tell your ass
 
 ## Your page
 
-`social-media-salvager` opens a page on your own computer. It shows what is ready, capturing, captured, delivered or failed, and the next capture that waits for your verdict. Close it and SMS keeps checking TickTick and the drop folder every two minutes. `social-media-salvager --stop` stops it.
+`social-media-salvager` opens a page on your own computer. It shows how many captures wait to be decided, what is in progress or failed, and each capture with a way to read it and five boxes: adopt, adopt with a fix, adopt as reference, park or drop. One tap records a decision, and you can change it. A short optional line follows the tap; leaving it empty is fine. Close it and SMS keeps checking TickTick and the drop folder every two minutes. `social-media-salvager --stop` stops it.
 
 If SMS could only get part of a post, the capture is marked **incomplete** and names what is missing.
 
 ## Your history
 
-`history.html`, in your captures folder, lists every capture, newest first: its title, where it came from, who made it, the date and your verdict (adopted, parked, dropped or still new), with a search box. SMS rewrites it after every capture and every verdict. It is one file that needs nothing else: it opens with SMS closed, and on your phone if your captures folder syncs. Nothing in it is fetched from the internet; the titles link to the original posts.
+`history.html`, in your captures folder, is the full record, newest first: every item with its title, where it came from, who made it, the date and why you shared it; where it stands (in progress, failed with the reason, waiting, or decided); and the decision with its date, its line and a link to what was made. Each capture links to a readable page with its caption, everything that was said, the words on screen, the links and the stills. SMS rewrites it after every capture, failure and decision, including those a session or agent writes. It is one file that needs nothing else: it opens with SMS closed, and on your phone if your captures folder syncs. Nothing in it is fetched from the internet; the titles link to the original posts.
 
-## Two endings
+## Three ways to use a capture
 
-Pick one at setup, and change it any time with `--setup`.
+Every capture is ready for all three. Nothing is chosen at setup.
 
-**A session you open when you want.** Claude, ChatGPT, Claude Code, Codex or Antigravity goes through the waiting captures with you, one by one. See [Set up the decider session](docs/SESSION-SETUP.md).
+1. **Read it** on your page, or in `history.html` with SMS closed.
+2. **Take it to any AI session.** Open Claude Code, Codex, Antigravity or another assistant in your captures folder and say "Let's go through my captures". It follows `SESSION-INSTRUCTION.md`: it checks each capture online first, gives you a list, goes through up to ten with you, and makes something useful from what you adopt (a brief, a guide or a skill) in an `adopted` folder. For a chat that cannot open folders, `social-media-salvager --review` writes `review.md` to add to it. See [Set up a session](docs/SESSION-SETUP.md).
+3. **Hand it to your always-on agent.** Point it at `AGENT-INSTRUCTION.md` in your captures folder. It works the same way and writes the decision into the capture, and SMS picks it up.
 
-**Your own always-on agent.** SMS puts each packet in a folder your agent watches. Paste `AGENT-INSTRUCTION.md`, which setup puts in your captures folder, into your agent. A packet counts as delivered only when the agent has acknowledged it. If the agent is off, packets wait.
+Whoever helps, the decision is yours.
 
-Either way, the verdict is yours. Neither the script nor the assistant decides.
+If you would rather check by hand than in the background: `social-media-salvager --run`.
 
-## An example, from save to verdict
+## An example, from save to decision
 
 You save an article about pulling numbers out of a screen recording:
 
@@ -114,6 +114,7 @@ depth: standard
 state: delivered
 incomplete: false
 verdict: new
+adopt_as: ""
 verdict_reason: ""
 adopted_to: ""
 park_until: ""
@@ -127,7 +128,7 @@ park_until: ""
 > ...
 ```
 
-Your assistant, or you on the page, weighs it against your note. You like the idea but want to try it on a recording of your own first, so you park it:
+Your assistant checks it and weighs it against your note. You like the idea but want to try it on a recording of your own first, so you park it, with one tap on the page or through the session:
 
 ```yaml
 verdict: park
@@ -167,7 +168,7 @@ Only TickTick is built in.
 
 ## Privacy
 
-- **Stays on your computer:** your captures, notes, verdicts and settings, and all the transcribing and text reading.
+- **Stays on your computer:** your captures, notes, decisions and settings, and all the transcribing and text reading.
 - **Leaves your computer:** requests to the sites you save from, and the downloads when you install or update. There is no account, no tracking and no telemetry.
 - **If you use TickTick,** what you share goes through your TickTick account, under TickTick's terms. SMS reads only the list you picked, and ticks tasks in it.
 - **Goes to your assistant:** the text of the packets you review, sent to whichever assistant you chose, under its own terms.

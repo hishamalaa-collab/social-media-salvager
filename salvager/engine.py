@@ -10,7 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import config, connectors, history, media, packet, pages, sources, store
+from . import config, connectors, history, media, packet, pages, readable, sources, store
 from .config import Config
 from .media import CaptureError
 from .packet import Capture
@@ -419,6 +419,10 @@ def process(job: dict, cfg: Config) -> str:
             c.thumbnail = f"_media/{path.stem}/{thumb.name}"
         store.write_text(path, packet.render(c, job["note"], job["via"], kept, captured,
                                             job.get("depth") or "standard"))
+        try:
+            readable.write(cfg, path.name)
+        except OSError as e:
+            log(f"readable page not written: {type(e).__name__}")
         store.set_state(key, "captured", packet=path.name, url=c.url, source=c.source, kind=c.kind,
                         title=packet.headline(c.title, c.caption), author=packet.one_line(c.author, 80),
                         incomplete=bool(c.missing), missing=c.missing, reason="", detail="", next_try="")
@@ -536,6 +540,7 @@ def read_verdicts(cfg: Config):
             store.replace_file(copy, dest)
         new = {"state": state, "ack": ack, "problem": problem, "verdict": v if done else "new",
                **{k: packet.one_line(merged.get(k)) if done else "" for k in packet.VERDICT_FIELDS[1:]},
+               "adopt_as": packet.adopt_as_of(merged) if done else "",
                "due": packet.park_is_due(merged) if done else False}
         if any(j.get(k) != x for k, x in new.items()):
             changes[j["key"]] = new
@@ -550,56 +555,97 @@ def read_verdicts(cfg: Config):
 
 
 def _history(cfg: Config):
-    """Keep history.html in step. A folder that cannot be written to is no reason to stop."""
+    """Keep history.html, and a readable page for every capture, in step. A folder that cannot be
+    written to is no reason to stop."""
     try:
-        history.write(cfg)
+        d = store.read()
+        readable.write_missing(cfg, [j["packet"] for j in d["jobs"] if j.get("packet")])
+        history.write(cfg, d)
     except OSError as e:
         log(f"history.html not written: {type(e).__name__}")
 
 
-def give_verdict(cfg: Config, key: str, verdict: str, reason: str, to: str = "", until: str = "") -> dict:
-    """The person's verdict, from the page or the command line. Raises ValueError in plain words."""
+def give_verdict(cfg: Config, key: str, verdict: str, reason: str = "", to: str = "", until: str = "",
+                 adopt_as: str = "") -> dict:
+    """A decision, from the page, the command line or pasted lines. Every line beside the decision is
+    optional. verdict: adopt, park or drop, or one of the five boxes (fix, reference, ...).
+    Raises ValueError in plain words."""
     j = store.find(store.read(), key)
     if not j or not j["packet"]:
         raise ValueError(f"no capture with the ID {key}")
-    v = {"verdict": verdict.strip().lower(), "verdict_reason": packet.one_line(reason, 1000),
-         "adopted_to": packet.one_line(to, 1000) if verdict.strip().lower() == "adopt" else "",
-         "park_until": packet.one_line(until, 300) if verdict.strip().lower() == "park" else "",
-         "verdict_date": store.now()[:10]}
-    if v["verdict"] not in packet.VERDICTS:
-        raise ValueError("the verdict must be adopt, park or drop")
-    problem = packet.verdict_problem(v)
+    c = packet.choice(verdict)
+    if not c:
+        raise ValueError("the decision must be adopt, adopt with fix, adopt as reference, park or drop")
+    v, kind = c
+    if v == "adopt" and adopt_as:
+        kind = packet.one_line(adopt_as).lower()
+    rec = {"verdict": v, "adopt_as": kind if v == "adopt" else "",
+           "verdict_reason": packet.one_line(reason, 1000),
+           "adopted_to": packet.one_line(to, 1000) if v == "adopt" else "",
+           "park_until": packet.one_line(until, 300) if v == "park" else "",
+           "verdict_date": store.now()[:10]}
+    problem = packet.verdict_problem(rec)
     if problem:
         raise ValueError(problem)
     path = cfg.packets / j["packet"]
     if not path.exists():
         raise ValueError(f"the packet {j['packet']} is no longer in the captures folder")
-    packet.set_fields(path, v)
+    packet.set_fields(path, rec)
     read_verdicts(cfg)
-    log(f"verdict {j['id']}: {v['verdict']}")
-    return v
+    log(f"verdict {j['id']}: {v}{' ' + kind if kind else ''}")
+    return rec
 
 
-VERDICT_LINE = re.compile(r"^[\s>*`-]*([a-z]+:[\w-]+)\s*\|\s*(adopt|park|drop)\s*\|(.*)\|([^|]*?)`?\s*$", re.I)
+# The one optional line after a tap on the page, and the field it fills.
+LINE_FOR = {"use": "", "fix": "verdict_reason", "reference": "adopted_to", "park": "park_until", "drop": "verdict_reason"}
+
+
+def decide(cfg: Config, key: str, box: str, line: str = "") -> dict:
+    """One tap on one of the five boxes, and later perhaps its optional line. Tapping the box the
+    capture already has keeps what a session wrote (the file it made, a date) and only adds the line."""
+    c = packet.choice(box)
+    if not c:
+        raise ValueError("choose adopt, adopt with fix, adopt as reference, park or drop")
+    v, kind = c
+    j = store.find(store.read(), key)
+    if not j or not j["packet"]:
+        raise ValueError(f"no capture with the ID {key}")
+    rec = packet.read_fields(cfg.packets / j["packet"])
+    same = packet.verdict_of(rec) == v and (v != "adopt" or packet.adopt_as_of(rec) == kind)
+    keep = {k: packet.one_line(rec.get(k)) for k in ("verdict_reason", "adopted_to", "park_until")} if same else \
+        {"verdict_reason": "", "adopted_to": "", "park_until": ""}
+    target = LINE_FOR[kind or v]
+    if target and packet.one_line(line):
+        keep[target] = line
+    return give_verdict(cfg, key, v, keep["verdict_reason"], keep["adopted_to"], keep["park_until"], kind)
+
+
+VERDICT_LINE = re.compile(r"^[\s>*`-]*([a-z]+:[\w-]+)\s*\|\s*(adopt\s+with\s+(?:a\s+)?fix|adopt\s+as\s+(?:a\s+)?reference|"
+                          r"adopt|park|drop|fix|reference)\s*\|(.*)\|([^|]*?)`?\s*$", re.I)
 
 
 def paste_verdicts(cfg: Config, text: str) -> list[str]:
-    """Verdicts copied from a chat that cannot write files. One per line:
-    ID | adopt | what it becomes and where | reason
-    ID | park | what brings it back | reason
-    ID | drop | - | reason"""
+    """Decisions copied from a chat that cannot write files. One per line:
+    ID | adopt | the name of what was made | why
+    ID | adopt with fix | the name of what was made | what changed
+    ID | adopt as reference | which project or purpose | why
+    ID | park | what brings it back | why
+    ID | drop | - | why"""
     out = []
     for line in text.splitlines():
         m = VERDICT_LINE.match(line)
         if not m:
             continue
-        cid, v, where, reason = m.group(1), m.group(2).lower(), m.group(3).strip(), m.group(4).strip()
+        cid, word, where, reason = m.group(1), m.group(2), m.group(3).strip(), m.group(4).strip()
+        where = "" if where in ("-", "\u2013") else where
+        v, kind = packet.choice(word)
         try:
-            give_verdict(cfg, cid, v, reason, to=where, until=where)
-            out.append(f"{cid}: {v}, recorded")
+            give_verdict(cfg, cid, v, reason, to=where, until=where, adopt_as=kind)
+            out.append(f"{cid}: {packet.DECISION_WORDS[(v, kind)].lower()}, recorded")
         except (ValueError, OSError) as e:
             out.append(f"{cid}: not recorded, {e}")
-    return out or ["No verdict lines found. Each line needs: ID | adopt, park or drop | where or until | reason"]
+    return out or ["No decision lines found. Each line needs: ID | adopt, adopt with fix, adopt as reference, "
+                   "park or drop | what was made, the purpose or what brings it back | why"]
 
 
 def waiting(d: dict) -> list[dict]:
@@ -611,8 +657,26 @@ def waiting(d: dict) -> list[dict]:
 
 # ------------------------------------------------------------------ one pass
 
-def run_once(cfg: Config, settle: float = 0, say=lambda s: None) -> bool:
-    """One full pass. False when another run is already going (it will take the new items)."""
+def summary(results: list[str], d: dict | None = None) -> list[str]:
+    """TT's closing line for a run, then how many wait to be decided. results: what process() said."""
+    filed = sum(r.startswith("captured") for r in results)
+    again = sum(r == "already captured" for r in results)
+    fails = [r[len("failed: "):] for r in results if r.startswith("failed")]
+    line = f"{len(results)} in, {filed} filed, {len(fails)} failed"
+    if fails:
+        line += " (" + "; ".join(fails) + ")"
+    if again:
+        line += f", {again} already here"
+    return [line, waiting_line(d if d is not None else store.read())]
+
+
+def waiting_line(d: dict) -> str:
+    return f"{len(waiting(d))} waiting to be decided"
+
+
+def run_once(cfg: Config, settle: float = 0, say=lambda s: None, results: list | None = None) -> bool:
+    """One full pass. False when another run is already going (it will take the new items).
+    results: if given, gets one line per capture tried, for summary()."""
     lock = store.Lock("run")
     if not lock.acquire():
         return False
@@ -638,7 +702,10 @@ def run_once(cfg: Config, settle: float = 0, say=lambda s: None) -> bool:
                 break
             tried.add(job["key"])
             say(f"{job['url']}")
-            say("  " + process(job, cfg))
+            said = process(job, cfg)
+            if results is not None:
+                results.append(said)
+            say("  " + said)
             hand_over(cfg)
             settle_tasks(cfg)
             _history(cfg)

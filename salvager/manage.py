@@ -63,21 +63,22 @@ def instruction(name: str, cfg: config.Config) -> str:
 
 
 def write_instructions(cfg: config.Config) -> list[str]:
-    """Put the instruction for the chosen ending beside the captures, with the real paths in it."""
+    """Both runbooks beside the captures, with the real paths in them, every time: any capture can go
+    to a session or to an agent, and nothing is chosen at setup. Coding tools read CLAUDE.md and
+    AGENTS.md by themselves; a pointer the person already has is left alone."""
     root, made = cfg.captures_root, []
-    name = "AGENT-INSTRUCTION.md" if cfg["ending"] == "agent" else "SESSION-INSTRUCTION.md"
-    store.write_text(root / name, instruction(name, cfg))
-    made.append(name)
-    if cfg["ending"] == "session":              # coding tools read these by themselves
-        for pointer in ("CLAUDE.md", "AGENTS.md"):
-            if not (root / pointer).exists():
-                store.write_text(root / pointer, POINTER)
-                made.append(pointer)
+    for name in ("SESSION-INSTRUCTION.md", "AGENT-INSTRUCTION.md"):
+        store.write_text(root / name, instruction(name, cfg))
+        made.append(name)
+    for pointer in ("CLAUDE.md", "AGENTS.md"):
+        if not (root / pointer).exists():
+            store.write_text(root / pointer, POINTER)
+            made.append(pointer)
     return made
 
 
-POINTER = ("This folder holds saved posts from Social Media Salvager that wait for a decision.\n"
-           "Read SESSION-INSTRUCTION.md in this folder and follow it.\n")
+POINTER = ("This folder holds posts captured by Social Media Salvager.\n"
+           "When I ask to go through my captures, read SESSION-INSTRUCTION.md in this folder and follow it.\n")
 
 
 def setup(defaults: bool = False, answers: dict | None = None):
@@ -101,12 +102,6 @@ def setup(defaults: bool = False, answers: dict | None = None):
         print("\nSetting up Social Media Salvager. Press Enter to take the answer in brackets.")
         d["captures_dir"] = ask_folder(
             "Where should your captures land?", d["captures_dir"])
-        d["ending"] = ask("Who goes through the captures with you?", [
-            ("session", "A chat or coding session I open when I want (Claude, ChatGPT, Claude Code, Codex, Antigravity)"),
-            ("agent", "My own always-on agent, which watches a folder")], d["ending"])
-        if d["ending"] == "agent":
-            h = ask_folder("Which folder does your agent watch?", str(cfg.handoff))
-            d["handoff_dir"] = "" if Path(h) == cfg.captures_root / "handoff" else h
         d["media"] = ask("What should be kept beside the text?", [
             ("frames", "A few stills from each video (recommended)"),
             ("all", "The stills and the whole video file (takes much more space)"),
@@ -122,14 +117,17 @@ def setup(defaults: bool = False, answers: dict | None = None):
     engine.make_folders(cfg)
     if cfg["ending"] == "agent":
         cfg.handoff.mkdir(parents=True, exist_ok=True)
-    made = write_instructions(cfg)
+    write_instructions(cfg)
     if d.get("phone_app") and not defaults:
         connect_phone_app(cfg)
     set_signin(bool(d["start_at_signin"]))
     print(f"\nReady. Your captures live in {cfg.captures_root}")
-    print(f"  Your instruction: {cfg.captures_root / made[0]}")
     print(f"  Save a link:      {COMMAND} \"https://...\" \"why I saved this\"")
     print(f"  Open the page:    {COMMAND}")
+    print(f"  Check by hand:    {COMMAND} --run")
+    print("  Three ways to use a capture: read it on your page or in history.html; open any AI session")
+    print("  in the captures folder and say \"Let's go through my captures\"; or point your always-on")
+    print(f"  agent at {cfg.captures_root / 'AGENT-INSTRUCTION.md'}")
 
 
 def connect_phone_app(cfg: config.Config) -> bool:

@@ -1,41 +1,45 @@
-# Set up the decider session
+# Set up a session
 
-Choose the assistant you already use. Every route uses the same instruction, `SESSION-INSTRUCTION.md`, which setup puts in your captures folder.
+Choose the assistant you already use. Every route uses the same runbook, `SESSION-INSTRUCTION.md`, which setup puts in your captures folder. The session checks each capture online first, gives you a list, goes through up to ten with you, and makes something useful from what you adopt in an `adopted` folder beside your captures. The decision is always yours.
 
 ## Assistants that open folders
 
-These read the packets and write your verdict straight into them.
+These read the captures and write your decision straight into them.
 
 **Claude Code**
 
 1. Open a terminal in your captures folder and type `claude`.
-2. Say: `Let's go through my captures.` The `CLAUDE.md` in the folder points it to the instruction.
+2. Say: `Let's go through my captures.` The `CLAUDE.md` in the folder points it to the runbook.
 
 **Codex**
 
 1. Open a terminal in your captures folder and type `codex`.
-2. Say: `Let's go through my captures.` The `AGENTS.md` in the folder points it to the instruction.
+2. Say: `Let's go through my captures.` The `AGENTS.md` in the folder points it to the runbook.
 
 **Antigravity**
 
 1. Open your captures folder as the workspace.
 2. Say: `Read SESSION-INSTRUCTION.md and follow it.`
 
-Keep the normal permission prompts on in all three. The session only needs to read this folder and edit the packets in it.
+Keep the normal permission prompts on in all three. The session reads this folder, edits the captures in it, writes what it makes into `adopted`, and reads public pages to check claims.
 
 ## Chats that cannot open folders
 
 **Claude or ChatGPT, in the browser or the app**
 
-1. Run `social-media-salvager --review`. It writes `review.md`: the instruction and every waiting capture, in one file.
+1. Run `social-media-salvager --review`. It writes `review.md`: the runbook and the ten oldest waiting captures, in one file. It says how many more wait.
 2. Start a new chat, add `review.md`, and say: `Follow the instruction in this file.`
-3. At the end the chat gives you one line per verdict. Copy them.
-4. Open your page (`social-media-salvager`), choose **Paste verdicts from a chat**, paste, and click **Record them**.
+3. At the end the chat gives you one line per decision. Copy them.
+4. Open your page (`social-media-salvager`), open **Paste decisions from a chat**, paste, and click **Record them**.
 
 Adding the file sends the text of those captures to the company behind that chat. Pictures are not included.
 
-To skip pasting the instruction each time, make a Claude Project or a ChatGPT project and put the text of `SESSION-INSTRUCTION.md` in its instructions.
+To skip adding the runbook each time, make a Claude Project or a ChatGPT project and put the text of `SESSION-INSTRUCTION.md` in its instructions.
 
 ## No assistant at all
 
-Open your page. The next capture is at the top, and you can read it and record the verdict there.
+Open your page. Each capture has **Read the capture** and five boxes: adopt, adopt with a fix, adopt as reference, park or drop. One tap records it.
+
+## An always-on agent
+
+Point it at `AGENT-INSTRUCTION.md` in your captures folder, or paste that file into its instructions. It works the same way and writes your decision into the capture; SMS picks it up by itself.

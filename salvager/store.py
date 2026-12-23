@@ -128,7 +128,7 @@ def new_job(url: str, note: str, via: str, **kw) -> dict:
     return {"key": uuid.uuid4().hex[:10], "url": url, "note": note, "via": via, "state": "ready",
             "id": "", "source": "", "kind": "", "title": "", "author": "", "packet": "",
             "incomplete": False, "missing": [], "reason": "", "detail": "", "attempts": 0, "next_try": "",
-            "ack": "", "verdict": "new", "verdict_reason": "", "adopted_to": "", "park_until": "",
+            "ack": "", "verdict": "new", "adopt_as": "", "verdict_reason": "", "adopted_to": "", "park_until": "",
             "problem": "", "depth": "standard", "ref": {}, "times": {"ready": now()}, **kw}
 
 

@@ -26,8 +26,8 @@ ASSETS = {"/": ("index.html", "text/html; charset=utf-8"),
 CSP = ("default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'nonce-{n}'; font-src 'self'; img-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 PUBLIC = ("key", "id", "url", "source", "kind", "title", "author", "note", "state", "incomplete", "missing",
-          "reason", "ack", "problem", "verdict", "verdict_reason", "adopted_to", "park_until", "due", "packet",
-          "next_try", "times")
+          "reason", "ack", "problem", "verdict", "adopt_as", "verdict_reason", "adopted_to", "park_until",
+          "verdict_date", "due", "packet", "next_try", "times")
 
 
 def token_path():
@@ -45,9 +45,13 @@ def snapshot(cfg) -> dict:
     d = store.read()
     jobs = [{k: j.get(k, "") for k in PUBLIC} for j in d["jobs"]]
     newest = sorted(jobs, key=lambda j: max(j["times"].values(), default=""), reverse=True)
+    queue = [{k: j.get(k, "") for k in PUBLIC} for j in engine.waiting(d)]
+    waiting_keys = {j["key"] for j in queue}
     return {"version": VERSION, "ending": cfg["ending"], "folder": str(cfg.captures_root),
             "counts": {s: sum(j["state"] == s for j in jobs) for s in store.STATES},
-            "queue": [{k: j.get(k, "") for k in PUBLIC} for j in engine.waiting(d)],
+            "waiting": len(queue),
+            "queue": queue,
+            "decided": [j for j in newest if j["state"] in ("captured", "delivered") and j["key"] not in waiting_keys][:30],
             "active": [j for j in jobs if j["state"] in ("ready", "capturing")],
             "failed": [j for j in newest if j["state"] == "failed"][:20],
             "recent": [j for j in newest if j["state"] in ("captured", "delivered")][:30]}
@@ -138,6 +142,9 @@ class Handler(BaseHTTPRequestHandler):
                 job, new = engine.add(url, str(b.get("note", "")), "the page")
                 self.server.wake.set()
                 return self._send(200, {"new": new, "state": job["state"]})
+            if self.path == "/api/decide":
+                v = engine.decide(cfg, str(b.get("key", "")), str(b.get("box", "")), str(b.get("line", "")))
+                return self._send(200, {"ok": True, "decision": packet.decision_word(v)})
             if self.path == "/api/verdict":
                 engine.give_verdict(cfg, str(b.get("key", "")), str(b.get("verdict", "")), str(b.get("reason", "")),
                                     str(b.get("to", "")), str(b.get("until", "")))

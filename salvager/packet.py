@@ -16,8 +16,18 @@ from . import FOOTER, SCHEMA
 from .store import write_text
 
 VERDICTS = ("adopt", "park", "drop")
+ADOPT_AS = ("use", "fix", "reference")      # the three kinds of adopt
 ACKS = ("received", "classified", "needs-review")
-VERDICT_FIELDS = ("verdict", "verdict_reason", "adopted_to", "park_until", "verdict_date")
+VERDICT_FIELDS = ("verdict", "verdict_reason", "adopted_to", "park_until", "verdict_date", "adopt_as")
+# The five boxes on the page, and the words a session or a pasted line may use for each.
+CHOICES = {"adopt": ("adopt", "use"), "use": ("adopt", "use"), "adopt-use": ("adopt", "use"),
+           "fix": ("adopt", "fix"), "adopt-fix": ("adopt", "fix"), "adopt-with-fix": ("adopt", "fix"),
+           "adopt-with-a-fix": ("adopt", "fix"),
+           "reference": ("adopt", "reference"), "adopt-reference": ("adopt", "reference"),
+           "adopt-as-reference": ("adopt", "reference"),
+           "park": ("park", ""), "drop": ("drop", "")}
+DECISION_WORDS = {("adopt", "use"): "Adopted", ("adopt", "fix"): "Adopted with a fix",
+                  ("adopt", "reference"): "Adopted as reference", ("park", ""): "Parked", ("drop", ""): "Dropped"}
 
 
 @dataclass
@@ -149,19 +159,35 @@ def verdict_of(f: dict) -> str:
     return one_line(f.get("verdict")).lower() or "new"
 
 
+def choice(word: str) -> tuple[str, str] | None:
+    """(verdict, adopt_as) for one of the five boxes in any of its spellings, or None."""
+    return CHOICES.get(re.sub(r"[\s_]+", "-", one_line(word).lower()).strip("-"))
+
+
+def adopt_as_of(f: dict) -> str:
+    """The kind of adopt. A session or agent that writes only verdict: adopt means use."""
+    if verdict_of(f) != "adopt":
+        return ""
+    a = one_line(f.get("adopt_as")).lower()
+    return a if a in ADOPT_AS else "use"
+
+
+def decision_word(f: dict) -> str:
+    v = verdict_of(f)
+    return DECISION_WORDS.get((v, adopt_as_of(f)), "Waiting to be decided")
+
+
 def verdict_problem(f: dict) -> str:
-    """Empty when the verdict is complete; otherwise what is still needed, in plain words."""
+    """Empty when the decision can be recorded; otherwise what is wrong, in plain words.
+    Every line beside the decision is optional: one tap is enough."""
     v = verdict_of(f)
     if v == "new":
         return ""
     if v not in VERDICTS:
-        return f'"{v[:30]}" is not a verdict; use adopt, park or drop'
-    if not one_line(f.get("verdict_reason")):
-        return f"{v} needs a reason"
-    if v == "adopt" and not one_line(f.get("adopted_to")):
-        return "adopt needs what it becomes and where it goes (adopted_to)"
-    if v == "park" and not one_line(f.get("park_until")):
-        return "park needs something that brings it back (park_until)"
+        return f'"{v[:30]}" is not a decision; use adopt, adopt with fix, adopt as reference, park or drop'
+    a = one_line(f.get("adopt_as")).lower()
+    if v == "adopt" and a and a not in ADOPT_AS:
+        return f'"{a[:30]}" is not a kind of adopt; use use, fix or reference'
     return ""
 
 
@@ -203,7 +229,7 @@ def render(c: Capture, note: str, via: str, media: list[str], captured: str, dep
         "note": note, "saved_via": via, "depth": depth, "state": "captured", "incomplete": bool(c.missing),
         "missing": c.missing, "media": media, "thumbnail": c.thumbnail,
         "ack": "", "ack_note": "",
-        "verdict": "new", "verdict_reason": "", "adopted_to": "", "park_until": "", "verdict_date": "",
+        "verdict": "new", "adopt_as": "", "verdict_reason": "", "adopted_to": "", "park_until": "", "verdict_date": "",
     }
     title = headline(c.title, c.caption) or f"{c.source} {c.kind}"
     parts = [f"# {title}", f"**Why I saved this:** {one_line(note) or '(no note)'}",

@@ -144,7 +144,7 @@ def render(text: str, served: str = "") -> str:
     title = packet.shown(packet.headline(str(f.get("title", "")), "") or packet.one_line(re.search(r"^# (.*)$", body, re.M).group(1)
                                                                            if re.search(r"^# (.*)$", body, re.M) else ""))
     src = SOURCES.get(str(f.get("source", "")), str(f.get("source", "")))
-    meta = " · ".join(x for x in (_e(src), _e(str(f.get("author", ""))),
+    meta = " · ".join(x for x in (_e(src), f'<bdi>{_e(str(f["author"]))}</bdi>' if f.get("author") else "",
                                   _e(packet.uk_date(str(f.get("captured", ""))))) if x)
     original = _link(str(f.get("url", "")), "the original post")
     return f"""<!doctype html>

@@ -73,6 +73,7 @@ button:disabled{opacity:.55;cursor:default}
 .next :focus-visible{outline-color:var(--bone)}
 .next .say.bad{color:var(--bone)}
 .next.quiet{background:#fff;color:var(--ink);border:1px solid var(--hairline)}
+.next.quiet h2{color:var(--oxblood)}
 .which{display:flex;margin-top:14px;border:1px solid var(--bone)}
 .which button{flex:1;background:none;color:var(--bone);border:0;padding:10px 8px}
 .which button[aria-pressed=true]{background:var(--bone);color:var(--oxblood)}
@@ -188,7 +189,7 @@ function card(j,changing){
   return el("article",{className:"card","data-key":j.key},
     j.due?el("p",{className:"meta"},`Back from parking: you parked it until ${j.park_until}`):"",
     el("h3",{dir:"auto"},title(j)),
-    el("p",{className:"meta"},source(j),j.author?" · "+j.author:""," · "+when(j),incomplete(j)),
+    el("p",{className:"meta"},source(j),j.author?" · ":"",j.author?el("bdi",{},j.author):""," · "+when(j),incomplete(j)),
     j.incomplete?el("p",{className:"meta"},"Missing: "+(j.missing||[]).join(", ")):"",
     el("p",{className:"why",dir:"auto"},j.note?"Why you shared it: "+j.note:el("span",{className:"none"},"You left no note when you shared it.")),
     readLink(j),boxes,done,err)}

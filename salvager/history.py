@@ -125,7 +125,7 @@ def render(d: dict, cfg: Config | None = None) -> str:
         when = j["times"].get("captured") or j["times"].get("delivered") or j["times"].get("ready") or ""
         src = {"tiktok": "TikTok", "youtube": "YouTube", "instagram": "Instagram", "facebook": "Facebook", "x": "X",
                "linkedin": "LinkedIn", "web": "Web page", "image": "Screenshot"}.get(j.get("source") or "", j.get("source") or "")
-        meta = " · ".join(x for x in (_e(src), _e(j.get("author")), _e(uk_date(when)) if when else "") if x)
+        meta = " · ".join(x for x in (_e(src), f'<bdi>{_e(j["author"])}</bdi>' if one_line(j.get("author")) else "", _e(uk_date(when)) if when else "") if x)
         note = f'<div class="note" dir="auto">Why you shared it: {_e(j["note"])}</div>' if one_line(j.get("note")) else ""
         read = ""
         if j.get("packet") and j["state"] in ("captured", "delivered"):

@@ -13,6 +13,8 @@ These read the captures and write your decision straight into them.
 1. Open a terminal in your captures folder and type `claude`.
 2. Say: `Let's go through my captures.` The `CLAUDE.md` in the folder points it to the runbook.
 
+If you use the line from your page and Claude Code opens but does not answer, say the sentence again yourself. A new installation can restart itself once and drop the first message.
+
 **Codex**
 
 1. Open a terminal in your captures folder and type `codex`.

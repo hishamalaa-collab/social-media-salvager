@@ -4,7 +4,7 @@ The phone route is **TickTick**, a free to-do app with a share button on iPhone 
 
 Your computer has to be on and SMS running to capture. If it is not, what you shared simply waits in TickTick.
 
-> **Status: being tested.** The iPhone steps are being checked. The Android steps have not been tested.
+> Tested on an iPhone. The Android steps have not been tested.
 
 ## Once, on your computer (about 10 to 15 minutes)
 

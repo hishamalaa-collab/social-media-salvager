@@ -234,7 +234,8 @@ function nextStep(){
   const pick=el("div",{className:"which",role:"group","aria-label":"Which AI"},...Object.entries(TOOL).map(([k,t])=>
     el("button",{type:"button","aria-pressed":String(tool===k),"data-f":"tool-"+k,onclick:()=>{tool=k;keep("sms-tool",k);shown="";draw()}},t)));
   return[head(d.counts.waiting===1?"Go through it with your AI":"Go through them with your AI"),pick,...(tool==="chat"?[chatSteps()]:
-    [el("p",{},`Paste this one line into ${d.lines.terminal}.`),copyRow(d.lines[tool],"the line for "+TOOL[tool])])]}
+    [el("p",{},`Paste this one line into ${d.lines.terminal}.`),copyRow(d.lines[tool],"the line for "+TOOL[tool]),
+     tool==="claude"?el("p",{},"If it opens and does not answer, type the sentence yourself."):""])]}
 const any=()=>data.queue.length+data.decided.length>0;
 function drawNext(){
   const d=data, sig=JSON.stringify([any(),d.active.length>0,d.phone,d.list,d.use,tool,d.counts.waiting>0,d.counts.waiting===1,made,typeLink,d.lines]);

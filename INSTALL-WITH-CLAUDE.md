@@ -42,9 +42,9 @@ Only after a clear yes:
 powershell -ExecutionPolicy Bypass -File install.ps1 -Yes -NoSetup
 ```
 
-On a Mac: `bash install.sh --yes`.
+On a Mac: `bash install.sh --yes --no-setup`.
 
-It takes a while: about 15 to 20 minutes on a fresh computer, mostly downloads. Tell the person that before you start. `-NoSetup` installs only: nothing is set up and no captures folder is made until you have their answers in step 4.
+It takes a while: about 15 to 20 minutes on a fresh computer, mostly downloads. Tell the person that before you start. `-NoSetup` (Mac: `--no-setup`) installs only: nothing is set up and no captures folder is made until you have their answers in step 4.
 
 ### The SMS command, from here on
 

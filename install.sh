@@ -3,19 +3,21 @@
 # Shows every part and its size first, and downloads nothing until you say yes.
 # Everything goes into one folder: ~/Library/Application Support/SocialMediaSalvager
 #
-#   bash install.sh [--model FOLDER] [--plan] [--yes]
+#   bash install.sh [--model FOLDER] [--plan] [--yes] [--no-setup]
 #   --plan shows what would be downloaded and the space it takes, then stops; changes nothing
+#   --no-setup installs only; an AI assistant uses it, then asks the four questions itself
 set -euo pipefail
 
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Windows, use install.ps1."; exit 1; }
 SRC="$(cd "$(dirname "$0")" && pwd)"
 APP="${SMS_HOME:-$HOME/Library/Application Support/SocialMediaSalvager}"
-TOOLS="$APP/tools"; TMP="$APP/downloads"; MODEL=""; YES=""; PLAN=""
+TOOLS="$APP/tools"; TMP="$APP/downloads"; MODEL=""; YES=""; PLAN=""; NOSETUP=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) [ $# -ge 2 ] || { echo "--model needs a folder"; exit 2; }; MODEL="$2"; shift 2 ;;
     --yes) YES=1; shift ;;
     --plan) PLAN=1; shift ;;
+    --no-setup) NOSETUP=1; shift ;;
     *) echo "Not understood: $1"; exit 2 ;;
   esac
 done
@@ -107,6 +109,7 @@ if ! command -v sms >/dev/null || [ -L "$HOME/.local/bin/sms" ]; then ln -sf "$A
 [ -z "$MODEL" ] || "$VPY" -c 'import sys; from salvager import config as c; x = c.load(); x.data["speech"]["model_dir"] = sys.argv[1]; c.save(x)' "$FOUND_MODEL"
 rm -rf "$TMP"
 echo; echo "Installed. Space used: $(du -sh "$APP" | cut -f1)"
-if [ -n "$YES" ]; then "$VPY" -m salvager --setup --defaults; else "$VPY" -m salvager --setup; fi
+if [ -n "$NOSETUP" ]; then echo "Setup comes next: $HOME/.local/bin/social-media-salvager --setup"
+elif [ -n "$YES" ]; then "$VPY" -m salvager --setup --defaults; else "$VPY" -m salvager --setup; fi
 case ":$PATH:" in *":$HOME/.local/bin:"*) echo; echo "Type: $S" ;;
   *) echo; echo "Add this line to ~/.zshrc, open a new terminal, then type: $S"; echo '  export PATH="$HOME/.local/bin:$PATH"' ;; esac

@@ -64,6 +64,17 @@ class Base(unittest.TestCase):
         return j, self.cfg.packets / j["packet"]
 
 
+class BeforeSetup(Base):
+    def test_status_answers_and_asks_nothing(self):
+        config.config_path().unlink()
+        out = io.StringIO()
+        with mock.patch.object(manage, "setup") as setup, contextlib.redirect_stdout(out):
+            cli.main(["--status"])
+        setup.assert_not_called()
+        self.assertIn("Not set up yet", out.getvalue())
+        self.assertFalse(config.is_set_up())
+
+
 class Links(unittest.TestCase):
     def test_same_post_same_id(self):
         for group in (["https://www.youtube.com/watch?v=abcdefghijk&t=3", "https://youtu.be/abcdefghijk?si=zz",

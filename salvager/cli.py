@@ -154,6 +154,8 @@ def _main(args: list[str]):
     if not config.is_set_up():
         if cmd == "--service":
             sys.exit(1)
+        if cmd == "--status":  # a question gets an answer, never the setup questions
+            return print(f"Not set up yet. To set it up, run: {COMMAND} --setup")
         print("First, a short setup.")
         manage.setup()
     cfg = config.load()
